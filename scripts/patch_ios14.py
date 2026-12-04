@@ -92,6 +92,8 @@ for d in dirs:
         s = re.sub(r"\.formatted\(\s*date:", ".compatFormatted(date:", s)
         s = re.sub(r",\s*placement:\s*[^,]*,\s*prompt:", ", prompt:", s)
         s = s.replace(".task(", ".compatTask(")
+        s = re.sub(r"titleVisibility:\s*\.(visible|hidden|automatic)", r"titleVisibility: CompatVisibility.\1", s)
+
         s = s.replace(".tint(", ".compatTint(")
         s = re.sub(r"\.alert\(", ".compatAlert(", s)
         s = re.sub(r"\.navigationBarDrawer\(displayMode:\s*\.\w+\)", "", s)
