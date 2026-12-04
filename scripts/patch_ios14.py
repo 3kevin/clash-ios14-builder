@@ -1,0 +1,146 @@
+"""Deterministic iOS 14 compatibility patch. Run from repo root on a CLEAN
+checkout of upstream main. Idempotent: running twice produces the same tree.
+"""
+import re, pathlib
+
+SKIP = {"Compat14.swift"}
+dirs = [pathlib.Path("apple/ClashClient/Sources"), pathlib.Path("apple/ClashClientUI"),
+        pathlib.Path("apple/ClashClient/Extension"), pathlib.Path("apple/ClashClient/Shared"),
+        pathlib.Path("apple/ClashClient/ShareExtension"), pathlib.Path("apple/ClashClient/ControlsExtension")]
+
+role_re = re.compile(r",\s*role:\s*\.(\w+)\s*\)")
+
+def unwrap(text, token, mode="drop"):
+    """mode='drop': delete the whole call; mode='inner': keep the argument text
+    (dot-prefixed shapes get an explicit Color. receiver)."""
+    out, i = [], 0
+    while True:
+        j = text.find(token, i)
+        if j < 0:
+            out.append(text[i:]); break
+        out.append(text[i:j])
+        k = j + len(token); depth = 1
+        while depth > 0 and k < len(text):
+            if text[k] == "(": depth += 1
+            elif text[k] == ")": depth -= 1
+            k += 1
+        inner = text[j+len(token):k-1]
+        if mode == "inner":
+            mm = re.match(r"^\s*\.(\w+)", inner)
+            if mm: inner = "Color." + inner[1:]
+            out.append(inner)
+        i = k
+    return "".join(out)
+
+changed = []
+for d in dirs:
+    for f in d.rglob("*.swift"):
+        if f.name in SKIP: continue
+        s = f.read_text(encoding="utf-8"); orig = s
+
+        # --- role: strip only inside Button(...) callsites ---
+        lines = s.split("\n")
+        for i, ln in enumerate(lines):
+            mm = re.search(r",\s*role:\s*\.(\w+)\s*\)", ln)
+            if mm:
+                window = "\n".join(lines[max(0, i-8):i+1])
+                if re.search(r"Button\s*\(", window):
+                    lines[i] = role_re.sub(")", ln, count=1)
+            mm2 = re.search(r",\s*role:\s*\.(\w+)\s*$", ln)
+            if mm2 and i > 0:
+                window = "\n".join(lines[max(0, i-8):i])
+                if re.search(r"Button\s*\(\s*$", window):
+                    lines[i] = re.sub(r",\s*role:\s*\.(\w+)\s*$", "", ln)
+        s = "\n".join(lines)
+        s = re.sub(r"Button\(role:\s*destructive\s*\?\s*\.destructive\s*:\s*nil\)", "Button", s)
+        s = re.sub(r"Button\(role:\s*\.(\w+)\s*\)", "Button", s)
+        s = re.sub(r"Button\(role:\s*\.(\w+)\s*,\s*action:", "Button(action:", s)
+        s = re.sub(r"(Button\([^\n{]*?),\s*role:\s*\.(\w+),\s*action:", r"\1, action:", s)
+
+        # --- foregroundStyle -> foregroundColor (Color-arg lines only) ---
+        keep = re.compile(r"AnyShapeStyle|Material|\bPalette\.|contentStyle|tint\(for|Self\.style|\.tone\)|iconColor|secondaryText|primaryText|customStyle")
+        out = []
+        for ln in s.split("\n"):
+            if ".foregroundStyle(" in ln and not keep.search(ln):
+                ln = ln.replace(".foregroundStyle(", ".foregroundColor(", 1)
+            out.append(ln)
+        s = "\n".join(out)
+        s = unwrap(s, "AnyShapeStyle(", mode="inner")
+        s = re.sub(r"\.foregroundStyle\(", ".foregroundColor(", s)
+        s = s.replace("-> AnyShapeStyle {", "-> Color {")
+
+        # --- mechanical removals / renames ---
+        s = unwrap(s, ".buttonBorderShape(", mode="drop")
+        s = unwrap(s, ".contentMargins(", mode="drop")
+        s = unwrap(s, ".listSectionSpacing(", mode="drop")
+        s = unwrap(s, ".formStyle(", mode="drop")
+        s = unwrap(s, ".controlGroupStyle(", mode="drop")
+        s = unwrap(s, ".dynamicTypeSize(", mode="drop")
+        s = unwrap(s, ".textInputAutocapitalization(", mode="drop")
+
+        s = unwrap(s, ".listRowSeparator(", mode="drop")
+        s = s.replace(".safeAreaInset(", ".compatSafeAreaInset(")
+        s = s.replace(".interactiveDismissDisabled(", ".compatInteractiveDismissDisabled(")
+        s = s.replace(".onSubmit(", ".compatOnSubmit(")
+        s = s.replace(".searchable(", ".compatSearchable(")
+        s = s.replace(".swipeActions(", ".compatSwipeActions(")
+        s = s.replace(".refreshable(", ".compatRefreshable(")
+        s = s.replace(".navigationDestination(", ".compatNavigationDestination(")
+        s = s.replace(".presentationDetents(", ".compatPresentationDetents(")
+        s = s.replace(".presentationBackground(", ".compatPresentationBackground(")
+        s = re.sub(r"\.formatted\(\s*date:", ".compatFormatted(date:", s)
+        s = re.sub(r",\s*placement:\s*[^,]*,\s*prompt:", ", prompt:", s)
+        s = re.sub(r"titleVisibility:\s*\.(\w+)", r"titleVisibility: CompatVisibility.\1", s)
+        s = re.sub(r"\.navigationBarDrawer\(displayMode:\s*\.\w+\)", "", s)
+        s = re.sub(r"(\.searchable\(text:\s*\$\w+),\s*placement:\s*[^,]+,\s*prompt:", r"\1, prompt:", s)
+        s = re.sub(r"(\.searchable\(text:\s*\$\w+),\s*placement:\s*,\s*prompt:", r"\1, prompt:", s)
+        s = re.sub(r",\s*placement:\s*,\s*", ", ", s)
+        s = s.replace(".overlay(alignment:", ".compatOverlay(alignment:")
+        s = re.sub(r"\.overlay\s*\{\n", ".compatOverlay {\n", s)
+        s = re.sub(r"\.overlay \{\n", ".compatOverlay {\n", s)
+        s = s.replace(".background(alignment:", ".compatBackground(alignment:")
+        s = re.sub(r"\.background\s*\{\n", ".compatBackground {\n", s)
+        s = re.sub(r"\.background \{\n", ".compatBackground {\n", s)
+        s = s.replace(".buttonStyle(.borderless)", ".buttonStyle(CompatBorderlessButtonStyle())")
+        s = s.replace(".buttonStyle(.bordered)", ".buttonStyle(CompatBorderedButtonStyle())")
+        s = s.replace(".buttonStyle(.borderedProminent)", ".buttonStyle(CompatBorderedProminentButtonStyle())")
+        s = re.sub(r"buttonStyle\(\.borderedProminent\)", "buttonStyle(CompatBorderedProminentButtonStyle())", s)
+        s = re.sub(r"buttonStyle\(\.bordered\)", "buttonStyle(CompatBorderedButtonStyle())", s)
+        s = re.sub(r"buttonStyle\(\.borderless\)", "buttonStyle(CompatBorderlessButtonStyle())", s)
+        s = re.sub(r"\.fill\(\.bar\)", ".fill(Color(UIColor.systemBackground))", s)
+        s = re.compile(r"\.fill\(\.(\w*Material)\)").sub(".fill(Color(UIColor.systemBackground))", s)
+        s = re.sub(r"\.fill\(\.quaternary\)", ".fill(Color(UIColor.quaternarySystemFill))", s)
+        s = re.sub(r"(?<!UIColor\.)Color\.quaternary\b", "Color(UIColor.quaternarySystemFill)", s)
+        s = re.sub(r"(?<!UIColor\.)Color\.tertiary\b", "Color(UIColor.tertiaryLabel)", s)
+        s = re.sub(r"\.foregroundColor\(\.tertiary\)", ".foregroundColor(Color(UIColor.tertiaryLabel))", s)
+        # Color.cyan/.indigo/.teal/.mint — real iOS15 APIs; only when spelled Color.X
+        s = re.sub(r"(?<!UIColor\.)Color\.cyan\b", "Color(red: 0.0, green: 0.78, blue: 0.78)", s)
+        s = re.sub(r"(?<!UIColor\.)Color\.indigo\b", "Color(red: 0.30, green: 0.27, blue: 0.75)", s)
+        s = re.sub(r"(?<!UIColor\.)Color\.teal\b", "Color(red: 0.19, green: 0.68, blue: 0.66)", s)
+        s = re.sub(r"(?<!UIColor\.)Color\.mint\b", "Color(red: 0.0, green: 0.78, blue: 0.55)", s)
+        # Section("x") { -> Section(header: Text("x")) {
+        s = re.sub(r'(?<![A-Za-z_])Section\(\s*"((?:[^"\\]|\\.)*)"\s*\)', r'Section(header: Text("\1"))', s)
+        # Text(x, format: .number)
+        s = re.sub(r"Text\((\w+),\s*format:\s*\.number\)", r"Text(verbatim: String(\1))", s)
+        s = re.sub(r"([\w.]+)\.formatted\(\.number\.locale\((\w+)\)\)", r"ClashCopy.count(\1, locale: \2)", s)
+        s = re.sub(r"(\w+)\.formatted\(\.number\)", r"String(\1)", s)
+        # multiline TextField(text:prompt:label:)
+        s = re.sub(r"TextField\(\s*\n\s*text:\s*([^,\n]+),\s*\n\s*prompt:\s*([^,\n]+),\s*\n\s*label:\s*\{[^}]*\}\s*\n\s*\)",
+                   r"TextField(placeholder, text: \1)", s)
+
+        if s != orig:
+            f.write_text(s, encoding="utf-8", newline="\n")
+            changed.append(str(f))
+
+# targeted: ClashAccentRole color property (Color.cyan/.indigo/.teal are iOS15+)
+acr = pathlib.Path("apple/ClashClientUI/Sources/ClashClientUI/Design/ClashAccentRole.swift")
+if acr.exists():
+    s = acr.read_text(encoding="utf-8")
+    s = s.replace("case .cyan: .cyan", "case .cyan: Color(red: 0.0, green: 0.78, blue: 0.78)")
+    s = s.replace("case .indigo: .indigo", "case .indigo: Color(red: 0.30, green: 0.27, blue: 0.75)")
+    s = s.replace("case .teal: .teal", "case .teal: Color(red: 0.19, green: 0.68, blue: 0.66)")
+    acr.write_text(s, encoding="utf-8", newline="\n")
+
+# targeted hand-fixes (deterministic, see scripts/patch_ios14_targeted.py)
+exec(pathlib.Path("scripts/patch_ios14_targeted.py").read_text(encoding="utf-8"), globals())
+print(f"patched {len(changed)} files")
