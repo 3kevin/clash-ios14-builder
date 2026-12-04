@@ -26,21 +26,19 @@ jobs:
           GH_TOKEN: ${{ secrets.GH_PAT }}
         run: |
           curl -sL -H "Authorization: token $GH_TOKEN" \
-            https://raw.githubusercontent.com/3kevin/clash-ios14-builder/main/scripts/patch_ios14.py \
+            https://raw.githubusercontent.com/3kevin/Clash-Client/ios14/scripts/patch_ios14.py \
             -o patch_ios14.py
           mkdir -p scripts .github/workflows
           curl -sL -H "Authorization: token $GH_TOKEN" \
-            https://raw.githubusercontent.com/3kevin/clash-ios14-builder/main/scripts/patch_ios14_targeted.py \
+            https://raw.githubusercontent.com/3kevin/Clash-Client/ios14/scripts/patch_ios14_targeted.py \
             -o scripts/patch_ios14_targeted.py
           curl -sL -H "Authorization: token $GH_TOKEN" \
-            https://raw.githubusercontent.com/3kevin/clash-ios14-builder/main/.github/workflows/build-tipa.yml \
+            https://raw.githubusercontent.com/3kevin/Clash-Client/ios14/scripts/build-tipa.workflow.yml \
             -o .github/workflows/build-tipa.yml
           python3 patch_ios14.py
-          for t in apple/ClashClient/Sources apple/ClashClientUI/Sources/ClashClientUI; do
-            curl -sL -H "Authorization: token $GH_TOKEN" \
-              "https://raw.githubusercontent.com/3kevin/Clash-Client/ios14/$t/Compat14.swift" \
-              -o "$t/Compat14.swift"
-          done
+          curl -sL -H "Authorization: token $GH_TOKEN" \
+            "https://raw.githubusercontent.com/3kevin/Clash-Client/ios14/apple/ClashClientUI/Sources/ClashClientUI/Compat14.swift" \
+            -o apple/ClashClientUI/Sources/ClashClientUI/Compat14.swift
 
       - name: Select Xcode
         run: |
