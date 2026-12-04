@@ -92,6 +92,10 @@ for d in dirs:
         s = re.sub(r"\.formatted\(\s*date:", ".compatFormatted(date:", s)
         s = re.sub(r",\s*placement:\s*[^,]*,\s*prompt:", ", prompt:", s)
         s = s.replace(".task(", ".compatTask(")
+        s = s.replace("@FocusState", "@CompatFocusState")
+        s = s.replace("FocusState<", "CompatFocusState<")
+        s = s.replace("FocusState.Binding", "CompatFocusState.Binding")
+        s = s.replace(".focused(", ".compatFocused(")
 
         s = s.replace(".tint(", ".compatTint(")
         s = re.sub(r"\.alert\(", ".compatAlert(", s)
