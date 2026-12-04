@@ -93,8 +93,8 @@ for d in dirs:
         s = re.sub(r",\s*placement:\s*[^,]*,\s*prompt:", ", prompt:", s)
         s = s.replace(".task(", ".compatTask(")
         s = s.replace("@FocusState", "@CompatFocusState")
-        s = s.replace("FocusState<", "CompatFocusState<")
-        s = s.replace("FocusState.Binding", "CompatFocusState.Binding")
+        s = re.sub(r"(?<!Compat)FocusState<", "CompatFocusState<", s)
+        s = re.sub(r"(?<!Compat)FocusState\.Binding", "CompatFocusState.Binding", s)
         s = s.replace(".focused(", ".compatFocused(")
 
         s = s.replace(".tint(", ".compatTint(")
