@@ -1,0 +1,231 @@
+# Targeted deterministic fixes, executed by patch_ios14.py (globals shared).
+import pathlib
+
+def replace_in(rel, pairs):
+    f = pathlib.Path(rel)
+    if not f.exists():
+        print("MISS", rel); return
+    s = f.read_text(encoding="utf-8")
+    o = s
+    for a, b in pairs:
+        s = s.replace(a, b)
+    if s != o:
+        f.write_text(s, encoding="utf-8", newline="\n")
+        changed.append(rel + " (targeted)")
+    else:
+        print("NOOP", rel)
+
+# implicit member .tint in foregroundColor (ShareExtension has no Color.tint shim access issues)
+for d in dirs:
+    for f in d.rglob("*.swift"):
+        if f.name in SKIP:
+            continue
+        s = f.read_text(encoding="utf-8")
+        o = s
+        s = s.replace(".foregroundColor(.tint)", ".foregroundColor(Color.accentColor)")
+        s = s.replace(
+            ".foregroundColor(.white, isSelected ? Color.tint : Color.secondary.opacity(0.5))",
+            ".foregroundColor(isSelected ? Color.white : Color(UIColor.secondaryLabel))")
+        if s != o:
+            f.write_text(s, encoding="utf-8", newline="\n")
+            changed.append(str(f) + " (tint)")
+
+# ClashRateSparkline: Canvas -> GeometryReader
+spark = pathlib.Path("apple/ClashClientUI/Sources/ClashClientUI/Components/ClashRateSparkline.swift")
+if spark.exists():
+    body = """import SwiftUI
+
+// iOS 14: Canvas is iOS 15+; draw the same sparkline with GeometryReader + Path.
+struct ClashRateSparkline: View {
+    struct Series {
+        let values: [Double]
+        let tint: Color
+    }
+
+    let series: [Series]
+
+    var body: some View {
+        GeometryReader { geo in
+            let size = geo.size
+            ZStack {
+                ForEach(Array(series.enumerated()), id: \\.offset) { _, entry in
+                    if entry.values.count >= 2 {
+                        let step = size.width / CGFloat(entry.values.count - 1)
+                        let line = Path { line in
+                            for (index, value) in entry.values.enumerated() {
+                                let point = CGPoint(
+                                    x: CGFloat(index) * step,
+                                    y: size.height - CGFloat(value) * size.height
+                                )
+                                index == 0
+                                    ? line.move(to: point)
+                                    : line.addLine(to: point)
+                            }
+                        }
+                        let fill = Path { p in
+                            p.addPath(line)
+                            p.addLine(to: CGPoint(x: size.width, y: size.height))
+                            p.addLine(to: CGPoint(x: 0, y: size.height))
+                            p.closeSubpath()
+                        }
+                        fill.fill(
+                            LinearGradient(
+                                colors: [
+                                    entry.tint.opacity(0.24),
+                                    entry.tint.opacity(0.02),
+                                ],
+                                startPoint: .zero,
+                                endPoint: UnitPoint(x: 0, y: 1)
+                            )
+                        )
+                        line.stroke(entry.tint.opacity(0.9), lineWidth: 1.5)
+                    }
+                }
+            }
+        }
+        .drawingGroup()
+    }
+}
+"""
+    spark.write_text(body, encoding="utf-8", newline="\n")
+    changed.append("ClashRateSparkline (Canvas->Path)")
+
+replace_in("apple/ClashClientUI/Sources/ClashClientUI/Design/ClashSubscriptionUsageFormat.swift", [
+    ("""    public static func expiryDay(_ expire: Int64, locale: Locale, timeZone: TimeZone = .current) -> String {
+        var style = Date.FormatStyle(date: .abbreviated, time: .omitted).locale(locale)
+        style.timeZone = timeZone
+        style.calendar = Calendar(identifier: .gregorian)
+        style.calendar.timeZone = timeZone
+        return Date(timeIntervalSince1970: TimeInterval(expire)).formatted(style)
+    }""",
+     """    public static func expiryDay(_ expire: Int64, locale: Locale, timeZone: TimeZone = .current) -> String {
+        let formatter = DateFormatter()
+        formatter.dateStyle = .medium
+        formatter.timeStyle = .none
+        formatter.locale = locale
+        formatter.timeZone = timeZone
+        formatter.calendar = Calendar(identifier: .gregorian)
+        return formatter.string(from: Date(timeIntervalSince1970: TimeInterval(expire)))
+    }"""),
+])
+
+replace_in("apple/ClashClientUI/Sources/ClashClientUI/Features/Activity/ClashActivityDetailViews.swift", [
+    ("""    static func timeStyle(locale: Locale) -> Date.FormatStyle {
+        Date.FormatStyle(date: .omitted, time: .standard, locale: locale)
+    }""",
+     """    static func timeStyle(locale: Locale) -> DateFormatter {
+        let formatter = DateFormatter()
+        formatter.dateStyle = .none
+        formatter.timeStyle = .medium
+        formatter.locale = locale
+        return formatter
+    }"""),
+    ("time: Date.FormatStyle\n    ) -> ClashActivityRowText {", "time: DateFormatter\n    ) -> ClashActivityRowText {"),
+    ("time: moment.map { time.format($0) }", "time: moment.map { time.string(from: $0) }"),
+    ("private var time: (locale: Locale, style: Date.FormatStyle)?",
+     "private var time: (locale: Locale, style: DateFormatter)?"),
+])
+
+replace_in("apple/ClashClientUI/Sources/ClashClientUI/Features/Module/ClashModuleDetailView.swift", [
+    ("""    init(unhyphenated value: String) {
+        var text = AttributedString(value)
+        text.languageIdentifier = "zxx"
+        self.init(text)
+    }""",
+     """    init(unhyphenated value: String) {
+        self.init(verbatim: value)
+    }"""),
+    ("""    nonisolated static func linked(_ authors: [Author]) -> AttributedString {
+        var text = AttributedString()
+        for (index, author) in authors.enumerated() {
+            if index > 0 { text += AttributedString(", ") }
+            var name = AttributedString(author.name)
+            name.link = author.link
+            text += name
+        }
+        return text
+    }""",
+     """    nonisolated static func linked(_ authors: [Author]) -> String {
+        return authors.map { $0.name }.joined(separator: ", ")
+    }"""),
+    ("Text(Self.linked(authors))", "Text(verbatim: Self.linked(authors))"),
+    ("""                TextField(text: nameText(snapshot, ownName: ownName),
+                          prompt: Text(verbatim: ownName)) {
+                    Text("Name")
+                }""",
+     """                TextField(ownName, text: nameText(snapshot, ownName: ownName))"""),
+    ("                Button(role: destructive ? .destructive : nil) {", "                Button {"),
+])
+
+mdf = pathlib.Path("apple/ClashClientUI/Sources/ClashClientUI/Features/Module/ClashModuleDetailView.swift")
+if mdf.exists():
+    s = mdf.read_text(encoding="utf-8")
+    if "expiryFormatter: DateFormatter" not in s:
+        s = s.replace(
+            "    nonisolated static func linked(",
+            """    nonisolated static let expiryFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.dateStyle = .medium
+        formatter.timeStyle = .short
+        return formatter
+    }()
+
+    nonisolated static func linked(""", 1)
+        changed.append("ModuleDetail expiryFormatter")
+    s = s.replace("Text(updated, format: Date.FormatStyle(date: .abbreviated, time: .shortened))",
+                  "Text(Self.expiryFormatter.string(from: updated))")
+    mdf.write_text(s, encoding="utf-8", newline="\n")
+
+
+# --- swift-version-specific fixes surfaced by the iOS14 target ---
+replace_in("apple/ClashClient/Extension/Module/ModuleRewriteProgram.swift", [
+    ("""    private struct JQBuild {
+        private var byFile: [String: ModuleJQ.Program] = [:]""",
+     """    private struct JQBuild {
+        init(room: ModuleProgramRoom) { self.room = room }
+
+        private var byFile: [String: ModuleJQ.Program] = [:]"""),
+])
+
+replace_in("apple/ClashClientUI/Sources/ClashClientUI/Features/Tunnel/ClashTunnelRouteShaping.swift", [
+    ("""    private static func samePrefix(_ a: [UInt8], _ b: [UInt8], _ length: Int) -> Bool {
+        a.count == b.count && (0..<min(length, a.count * 8)).allSatisfy { (a[$0 / 8] ^ b[$0 / 8]) & UInt8(0x80 >> ($0 % 8)) == 0 }
+    }""",
+     """    private static func samePrefix(_ a: [UInt8], _ b: [UInt8], _ length: Int) -> Bool {
+        guard a.count == b.count else { return false }
+        let bitCount = min(length, a.count * 8)
+        for i in 0..<bitCount {
+            let differingBits = a[i / 8] ^ b[i / 8]
+            let mask = UInt8(0x80 >> (i % 8))
+            if differingBits & mask != 0 { return false }
+        }
+        return true
+    }"""),
+])
+
+
+replace_in("apple/ClashClientUI/Sources/ClashClientUI/Components/ClashSelectionMark.swift", [
+    (".foregroundColor(tint.map(AnyShapeStyle.init) ?? Color.tint)",
+     ".foregroundColor(tint ?? Color.tint)"),
+])
+
+
+# --- batch 2 ---
+replace_in("apple/ClashClientUI/Sources/ClashClientUI/Components/ClashMacSettingsRow.swift", [
+    ("TextField(placeholder, text: $text)", "TextField(prompt, text: $text)"),
+])
+replace_in("apple/ClashClientUI/Sources/ClashClientUI/Navigation/ClashRootSidebarRow.swift", [
+    ("contentStyle: AnyShapeStyle {", "contentStyle: Color {"),
+    (": AnyShapeStyle {", ": Color {"),
+])
+for d2 in dirs:
+    for f2 in d2.rglob("*.swift"):
+        if f2.name in SKIP:
+            continue
+        s2 = f2.read_text(encoding="utf-8")
+        o2 = s2
+        s2 = s2.replace(".map(AnyShapeStyle.init) ?? Color.tint", "?? Color.tint")
+        s2 = s2.replace(".map(Color.init) ?? Color.tint", "?? Color.tint")
+        if s2 != o2:
+            f2.write_text(s2, encoding="utf-8", newline="\n")
+            changed.append(str(f2) + " (anystyle-map)")
