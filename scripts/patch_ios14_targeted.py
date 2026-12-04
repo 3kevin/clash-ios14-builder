@@ -224,8 +224,8 @@ for d2 in dirs:
             continue
         s2 = f2.read_text(encoding="utf-8")
         o2 = s2
-        s2 = s2.replace(".map(AnyShapeStyle.init) ?? Color.tint", "?? Color.tint")
-        s2 = s2.replace(".map(Color.init) ?? Color.tint", "?? Color.tint")
+        s2 = s2.replace(".map(AnyShapeStyle.init) ?? Color.tint", " ?? Color.tint")
+        s2 = s2.replace(".map(Color.init) ?? Color.tint", " ?? Color.tint")
         if s2 != o2:
             f2.write_text(s2, encoding="utf-8", newline="\n")
             changed.append(str(f2) + " (anystyle-map)")
