@@ -94,7 +94,6 @@ for d in dirs:
         s = s.replace(".task(", ".compatTask(")
         s = s.replace(".tint(", ".compatTint(")
         s = re.sub(r"\.alert\(", ".compatAlert(", s)
-        s = re.sub(r"titleVisibility:\s*\.(\w+)", r"titleVisibility: CompatVisibility.\1", s)
         s = re.sub(r"\.navigationBarDrawer\(displayMode:\s*\.\w+\)", "", s)
         s = re.sub(r"(\.searchable\(text:\s*\$\w+),\s*placement:\s*[^,]+,\s*prompt:", r"\1, prompt:", s)
         s = re.sub(r"(\.searchable\(text:\s*\$\w+),\s*placement:\s*,\s*prompt:", r"\1, prompt:", s)
