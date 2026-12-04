@@ -76,6 +76,7 @@ for d in dirs:
         s = unwrap(s, ".formStyle(", mode="drop")
         s = unwrap(s, ".controlGroupStyle(", mode="drop")
         s = unwrap(s, ".dynamicTypeSize(", mode="drop")
+        s = re.sub(r"\.textInputAutocapitalization\(\.\w+\)", ".keyboardType(.default)", s)
         s = unwrap(s, ".textInputAutocapitalization(", mode="drop")
 
         s = unwrap(s, ".listRowSeparator(", mode="drop")
