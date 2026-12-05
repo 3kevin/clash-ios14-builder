@@ -231,10 +231,3 @@ for d2 in dirs:
             changed.append(str(f2) + " (anystyle-map)")
 
 
-# disambiguate implicit .visible at shim-dialog callsites only
-for rel in [
-    "apple/ClashClientUI/Sources/ClashClientUI/Features/Module/ClashModulesCertificateView.swift",
-    "apple/ClashClientUI/Sources/ClashClientUI/Features/Profiles/ClashProfilesView.swift",
-    "apple/ClashClientUI/Sources/ClashClientUI/Features/Storage/ClashStorageView.swift",
-]:
-    replace_in(rel, [("titleVisibility: .visible", "titleVisibility: CompatVisibility.visible")])
