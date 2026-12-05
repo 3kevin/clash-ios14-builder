@@ -77,6 +77,9 @@ jobs:
       - name: Configure project
         run: python3 scripts/configure.py
 
+      - name: Remove stray app Compat14
+        run: rm -f apple/ClashClient/Sources/Compat14.swift
+
       - name: Build ClashiOS (unsigned, device slice)
         run: |
           set -o pipefail
