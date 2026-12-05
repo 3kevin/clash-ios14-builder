@@ -231,3 +231,30 @@ for d2 in dirs:
             changed.append(str(f2) + " (anystyle-map)")
 
 
+
+
+# fix empty #if os(iOS) blocks after textInputAutocapitalization drop
+for d2 in dirs:
+    for f2 in d2.rglob("*.swift"):
+        if f2.name in SKIP:
+            continue
+        s2 = f2.read_text(encoding="utf-8")
+        o2 = s2
+        # remove empty conditional blocks
+        s2 = re.sub(r"#if os\(iOS\)\s*\n\s*#endif\s*\n", "", s2)
+        if s2 != o2:
+            f2.write_text(s2, encoding="utf-8", newline="\n")
+            changed.append(str(f2) + " (empty #if)")
+
+# disambiguate .visible in compatConfirmationDialog callsites (all files with compatConfirmationDialog)
+for d2 in dirs:
+    for f2 in d2.rglob("*.swift"):
+        if f2.name in SKIP:
+            continue
+        s2 = f2.read_text(encoding="utf-8")
+        o2 = s2
+        if "compatConfirmationDialog(" in s2:
+            s2 = re.sub(r"titleVisibility:\s*\.(visible|hidden|automatic)\b", r"titleVisibility: CompatVisibility.\1", s2)
+        if s2 != o2:
+            f2.write_text(s2, encoding="utf-8", newline="\n")
+            changed.append(str(f2) + " (vis disambig)")
