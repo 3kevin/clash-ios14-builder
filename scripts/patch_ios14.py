@@ -158,6 +158,8 @@ print(f"patched {len(changed)} files")
 
 # Ensure all app-target files import ClashClientUI (needed for compat shims from UI module)
 for f2 in pathlib.Path("apple/ClashClient/Sources").rglob("*.swift"):
+    if "ConfigStore" in str(f2) or "SystemIntegration" in str(f2):
+        continue
     if f2.name == "Compat14.swift":
         continue
     s2 = f2.read_text(encoding="utf-8")
@@ -172,3 +174,15 @@ for f2 in pathlib.Path("apple/ClashClient/Sources").rglob("*.swift"):
         f2.write_text("\n".join(lines), encoding="utf-8", newline="\n")
         changed.append(str(f2) + " (add import)")
 
+
+# Remove wrongly-added import ClashClientUI from extension-shared files
+for f2 in pathlib.Path("apple/ClashClient/Sources/ConfigStore").rglob("*.swift"):
+    s2 = f2.read_text(encoding="utf-8")
+    if "import ClashClientUI" in s2:
+        s2 = s2.replace("import ClashClientUI\n", "", 1)
+        f2.write_text(s2, encoding="utf-8", newline="\n")
+for f2 in pathlib.Path("apple/ClashClient/Sources/SystemIntegration").rglob("*.swift"):
+    s2 = f2.read_text(encoding="utf-8")
+    if "import ClashClientUI" in s2:
+        s2 = s2.replace("import ClashClientUI\n", "", 1)
+        f2.write_text(s2, encoding="utf-8", newline="\n")
