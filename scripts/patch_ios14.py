@@ -155,3 +155,20 @@ if acr.exists():
 # targeted hand-fixes (deterministic, see scripts/patch_ios14_targeted.py)
 exec(pathlib.Path("scripts/patch_ios14_targeted.py").read_text(encoding="utf-8"), globals())
 print(f"patched {len(changed)} files")
+
+# Ensure all app-target files import ClashClientUI (needed for compat shims from UI module)
+for f2 in pathlib.Path("apple/ClashClient/Sources").rglob("*.swift"):
+    if f2.name == "Compat14.swift":
+        continue
+    s2 = f2.read_text(encoding="utf-8")
+    if "import ClashClientUI" not in s2:
+        # Add after the first import or at the very top
+        lines = s2.split("\n")
+        idx = 0
+        for i, ln in enumerate(lines):
+            if ln.startswith("import "):
+                idx = i + 1
+        lines.insert(idx, "import ClashClientUI")
+        f2.write_text("\n".join(lines), encoding="utf-8", newline="\n")
+        changed.append(str(f2) + " (add import)")
+
