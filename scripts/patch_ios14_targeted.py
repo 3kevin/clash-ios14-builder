@@ -258,3 +258,59 @@ for d2 in dirs:
         if s2 != o2:
             f2.write_text(s2, encoding="utf-8", newline="\n")
             changed.append(str(f2) + " (vis disambig)")
+
+
+# ExtensionProvider.swift: enforceRoutes iOS 14.2 guard
+replace_in("apple/ClashClient/Extension/ExtensionProvider.swift", [
+    ("        let enforceRoutes = tunnelProvider.protocolConfiguration.enforceRoutes",
+     """        let enforceRoutes: Bool
+        if #available(iOS 14.2, *) {
+            enforceRoutes = tunnelProvider.protocolConfiguration.enforceRoutes
+        } else {
+            enforceRoutes = false
+        }"""),
+])
+
+# ModuleTLS.swift: SecTrustCopyCertificateChain iOS 15 fallback
+replace_in("apple/ClashClient/Extension/Module/ModuleTLS.swift", [
+    ("""    static func chain(of trust: SecTrust, contains fingerprint: String) -> Bool {
+        let chain = (SecTrustCopyCertificateChain(trust) as? [SecCertificate]) ?? []
+        return chain.contains { ModuleCertificateFingerprint.sha256(SecCertificateCopyData($0) as Data) == fingerprint }
+    }""",
+     """    static func chain(of trust: SecTrust, contains fingerprint: String) -> Bool {
+        let certs: [SecCertificate]
+        if #available(iOS 15.0, *) {
+            certs = (SecTrustCopyCertificateChain(trust) as? [SecCertificate]) ?? []
+        } else {
+            certs = (0..<SecTrustGetCertificateCount(trust)).compactMap { SecTrustGetCertificateAtIndex(trust, $0) }
+        }
+        return certs.contains { ModuleCertificateFingerprint.sha256(SecCertificateCopyData($0) as Data) == fingerprint }
+    }"""),
+])
+
+# ModuleRewriteProgram.swift: JQBuild init
+replace_in("apple/ClashClient/Extension/Module/ModuleRewriteProgram.swift", [
+    ("""    private struct JQBuild {
+        private var byFile: [String: ModuleJQ.Program] = [:]""",
+     """    private struct JQBuild {
+        init(room: ModuleProgramRoom) { self.room = room }
+
+        private var byFile: [String: ModuleJQ.Program] = [:]"""),
+])
+
+# ClashTunnelRouteShaping.swift: type-check timeout
+replace_in("apple/ClashClientUI/Sources/ClashClientUI/Features/Tunnel/ClashTunnelRouteShaping.swift", [
+    ("""    private static func samePrefix(_ a: [UInt8], _ b: [UInt8], _ length: Int) -> Bool {
+        a.count == b.count && (0..<min(length, a.count * 8)).allSatisfy { (a[$0 / 8] ^ b[$0 / 8]) & UInt8(0x80 >> ($0 % 8)) == 0 }
+    }""",
+     """    private static func samePrefix(_ a: [UInt8], _ b: [UInt8], _ length: Int) -> Bool {
+        guard a.count == b.count else { return false }
+        let bitCount = min(length, a.count * 8)
+        for i in 0..<bitCount {
+            let differingBits = a[i / 8] ^ b[i / 8]
+            let mask = UInt8(0x80 >> (i % 8))
+            if differingBits & mask != 0 { return false }
+        }
+        return true
+    }"""),
+])
