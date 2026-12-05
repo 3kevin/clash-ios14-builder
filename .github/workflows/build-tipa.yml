@@ -27,6 +27,14 @@ jobs:
             -o scripts/patch_ios14_targeted.py
       - name: Apply iOS 14 patch
         run: python3 scripts/patch_ios14.py
+      - name: Place Compat14 shim
+        env:
+          GH_TOKEN: ${{ secrets.GH_PAT }}
+        run: |
+          curl -sL -H "Authorization: token $GH_TOKEN" \
+            "https://raw.githubusercontent.com/3kevin/Clash-Client/ios14/apple/ClashClientUI/Sources/ClashClientUI/Compat14.swift" \
+            -o apple/ClashClientUI/Sources/ClashClientUI/Compat14.swift
+          wc -l apple/ClashClientUI/Sources/ClashClientUI/Compat14.swift
       - name: Install tools
         run: |
           brew install xcodegen ldid
