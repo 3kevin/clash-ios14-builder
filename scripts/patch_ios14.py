@@ -154,9 +154,42 @@ if acr.exists():
 
 # targeted hand-fixes (deterministic, see scripts/patch_ios14_targeted.py)
 exec(pathlib.Path("scripts/patch_ios14_targeted.py").read_text(encoding="utf-8"), globals())
+
+# Add import ClashClientUI ONLY to files that use compat APIs (same module as shims)
+_compat_kw = ["compatAlert", "compatTask", "compatTint", "compatBackground",
+              "compatOverlay", "compatSearchable", "compatOnSubmit",
+              "compatInteractiveDismissDisabled", "compatConfirmationDialog",
+              "compatNavigationDestination", "compatPresentationDetents",
+              "compatSwipeActions", "compatRefreshable", "compatSafeAreaInset",
+              "compatFocused", "CompatFocusState", "CompatVisibility",
+              "CompatSignposter", "CompatTextSelection", "compatNavigationDestination",
+              "NavigationStack", "NavigationPath", "NavigationLinkCompat",
+              "DismissAction", "LabeledContent", "ControlGroup",
+              "PresentationDetent", "CompatDateFormatStyle", "CompatBordered",
+              "CompatBorderless", "CompatBorderProminent"]
+for f2 in pathlib.Path("apple/ClashClient/Sources").rglob("*.swift"):
+    if f2.name == "Compat14.swift":
+        continue
+    # Skip extension-shared dirs
+    sp = str(f2)
+    if "ConfigStore" in sp or "SystemIntegration" in sp:
+        continue
+    s2 = f2.read_text(encoding="utf-8")
+    if "import ClashClientUI" in s2:
+        continue
+    if not any(kw in s2 for kw in _compat_kw):
+        continue
+    lines = s2.split("\n")
+    idx = 0
+    for i, ln in enumerate(lines):
+        if ln.startswith("import "):
+            idx = i + 1
+    lines.insert(idx, "import ClashClientUI")
+    f2.write_text("\n".join(lines), encoding="utf-8", newline="\n")
+    changed.append(str(f2) + " (add import)")
+
 print(f"patched {len(changed)} files")
 
-# Ensure all app-target files import ClashClientUI (needed for compat shims from UI module)
 for f2 in pathlib.Path("apple/ClashClient/Sources").rglob("*.swift"):
     if "ConfigStore" in str(f2) or "SystemIntegration" in str(f2):
         continue
@@ -174,15 +207,3 @@ for f2 in pathlib.Path("apple/ClashClient/Sources").rglob("*.swift"):
         f2.write_text("\n".join(lines), encoding="utf-8", newline="\n")
         changed.append(str(f2) + " (add import)")
 
-
-# Remove wrongly-added import ClashClientUI from extension-shared files
-for f2 in pathlib.Path("apple/ClashClient/Sources/ConfigStore").rglob("*.swift"):
-    s2 = f2.read_text(encoding="utf-8")
-    if "import ClashClientUI" in s2:
-        s2 = s2.replace("import ClashClientUI\n", "", 1)
-        f2.write_text(s2, encoding="utf-8", newline="\n")
-for f2 in pathlib.Path("apple/ClashClient/Sources/SystemIntegration").rglob("*.swift"):
-    s2 = f2.read_text(encoding="utf-8")
-    if "import ClashClientUI" in s2:
-        s2 = s2.replace("import ClashClientUI\n", "", 1)
-        f2.write_text(s2, encoding="utf-8", newline="\n")
