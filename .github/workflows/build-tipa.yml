@@ -36,9 +36,11 @@ jobs:
             https://raw.githubusercontent.com/3kevin/Clash-Client/ios14/scripts/build-tipa.workflow.yml \
             -o .github/workflows/build-tipa.yml
           python3 patch_ios14.py
-          curl -sL -H "Authorization: token $GH_TOKEN" \
-            "https://raw.githubusercontent.com/3kevin/Clash-Client/ios14/apple/ClashClientUI/Sources/ClashClientUI/Compat14.swift" \
-            -o apple/ClashClientUI/Sources/ClashClientUI/Compat14.swift
+          for t in apple/ClashClient/Sources apple/ClashClientUI/Sources/ClashClientUI; do
+            curl -sL -H "Authorization: token $GH_TOKEN" \
+              "https://raw.githubusercontent.com/3kevin/Clash-Client/ios14/$t/Compat14.swift" \
+              -o "$t/Compat14.swift"
+          done
 
       - name: Select Xcode
         run: |
