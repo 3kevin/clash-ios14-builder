@@ -158,12 +158,8 @@ _proj = pathlib.Path("apple/ClashClient/project.yml")
 if _proj.exists():
     _yml = _proj.read_text(encoding="utf-8")
     _yml = _yml.replace("iOS: '15.0'", "iOS: '14.0'")
-    if "excludes:" not in _yml.split("path: Sources")[1].split("- path:")[0]:
-        _yml = _yml.replace(
-            "- path: Sources\n",
-            "- path: Sources\n      excludes:\n      - 'Compat14.swift'\n",
-            1
-        )
+    _yml = _yml.replace("    - path: Sources/Compat14.swift\n", "")
+    _yml = _yml.replace("    - path: Sources/Compat14.swift\r\n", "")
     _proj.write_text(_yml, encoding="utf-8", newline="\n")
     print("project.yml patched: iOS 14.0 + Compat14 exclude")
 
