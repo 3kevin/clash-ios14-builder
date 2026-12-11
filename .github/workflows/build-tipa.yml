@@ -1,52 +1,44 @@
-# Re-indexed 1796471136
-name: Build iOS 14 TIPA (TrollStore)
-
+name: Build iOS 14 TIPA
 on:
   workflow_dispatch:
   push:
     paths:
       - 'trigger.txt'
-
 permissions:
-  contents: write
-
+  contents: read
 jobs:
   build:
-    runs-on: macos-latest
+    runs-on: macos-14
     timeout-minutes: 180
     steps:
-      - name: Checkout upstream main (clean base)
+      - name: Checkout upstream
         uses: actions/checkout@v4
         with:
           repository: ProjectClash/Clash-Client
           ref: main
           fetch-depth: 1
 
-      - name: Apply deterministic iOS 14 patch
+      - name: Fetch patch scripts
         env:
           GH_TOKEN: ${{ secrets.GH_PAT }}
         run: |
+          mkdir -p scripts
           curl -sL -H "Authorization: token $GH_TOKEN" \
-            https://raw.githubusercontent.com/3kevin/Clash-Client/ios14/scripts/patch_ios14.py \
-            -o patch_ios14.py
-          mkdir -p scripts .github/workflows
+            https://raw.githubusercontent.com/3kevin/clash-ios14-builder/main/scripts/patch_ios14.py \
+            -o scripts/patch_ios14.py
           curl -sL -H "Authorization: token $GH_TOKEN" \
-            https://raw.githubusercontent.com/3kevin/Clash-Client/ios14/scripts/patch_ios14_targeted.py \
+            https://raw.githubusercontent.com/3kevin/clash-ios14-builder/main/scripts/patch_ios14_targeted.py \
             -o scripts/patch_ios14_targeted.py
           curl -sL -H "Authorization: token $GH_TOKEN" \
-            https://raw.githubusercontent.com/3kevin/Clash-Client/ios14/scripts/build-tipa.workflow.yml \
-            -o .github/workflows/build-tipa.yml
-          python3 patch_ios14.py
-          for t in apple/ClashClient/Sources apple/ClashClientUI/Sources/ClashClientUI; do
-            curl -sL -H "Authorization: token $GH_TOKEN" \
-              "https://raw.githubusercontent.com/3kevin/Clash-Client/ios14/$t/Compat14.swift" \
-              -o "$t/Compat14.swift"
-          done
+            https://raw.githubusercontent.com/3kevin/Clash-Client/ios14/apple/ClashClientUI/Sources/ClashClientUI/Compat14.swift \
+            -o apple/ClashClientUI/Sources/ClashClientUI/Compat14.swift
+          wc -l scripts/patch_ios14.py scripts/patch_ios14_targeted.py apple/ClashClientUI/Sources/ClashClientUI/Compat14.swift
 
-      - name: Select Xcode
-        run: |
-          sudo xcode-select -s /Applications/Xcode*.app/Contents/Developer 2>/dev/null || true
-          xcodebuild -version
+      - name: Apply iOS14 patch
+        run: python3 scripts/patch_ios14.py
+
+      - name: Remove stray app shim
+        run: rm -f apple/ClashClient/Sources/Compat14.swift
 
       - name: Install tools
         run: |
@@ -58,38 +50,22 @@ jobs:
           go-version: 'stable'
           cache: false
 
-      - name: Bootstrap (kernel + adapter + SDK)
+      - name: Bootstrap
         run: python3 scripts/bootstrap.py
 
-      - name: Patch Vendor for iOS 14
-        run: |
-          python3 - <<'EOF'
-          import pathlib
-          p = pathlib.Path('Vendor/ClashAdapter/Sources/ClashAdapter/ProviderLifecycle.swift')
-          s = p.read_text()
-          anchor = 'private static func unsatisfiedReasonName(_ path: Network.NWPath) -> String {'
-          guard  = anchor + '\n        guard #available(iOS 14.2, *) else { return "unknown" }'
-          if anchor in s and 'guard #available(iOS 14.2, *)' not in s:
-              p.write_text(s.replace(anchor, guard, 1)); print('patched')
-          else:
-              print('no patch needed')
-          EOF
-
-      - name: Configure project
+      - name: Configure
         run: python3 scripts/configure.py
 
-      - name: Remove stray app Compat14
-
-      - name: Clean app shim\n        run: rm -f apple/ClashClient/Sources/Compat14.swift\n\n      - name: Build ClashiOS (unsigned, device slice)
+      - name: Build ClashiOS
         run: |
           set -o pipefail
           xcodebuild -project apple/ClashClient/ClashClient.xcodeproj \
             -scheme ClashiOS -configuration Release \
             -destination 'generic/platform=iOS' \
             CODE_SIGNING_ALLOWED=NO CODE_SIGN_IDENTITY="" \
-            build 2>&1 | tee build.log | tail -60 || true
+            build 2>&1 | tee build.log | tail -80 || true
           if ! grep -q "BUILD SUCCEEDED" build.log; then
-            grep -E " error: " build.log | sort -u | head -120 > errors.txt || true
+            grep -E " error: " build.log | sort -u | head -150 > errors.txt || true
             echo "=== BUILD FAILED ==="
             cat errors.txt
             exit 1
@@ -99,38 +75,21 @@ jobs:
         if: success()
         run: |
           APP=$(find ~/Library/Developer/Xcode/DerivedData -name "*.app" -path "*iphoneos*" -path "*Release-iphoneos*" | head -1)
-          echo "APP=$APP"
           BASE=org.example.clash
           GROUP=group.$BASE
-          cat > app-ent.plist <<EOF
-          <?xml version="1.0" encoding="UTF-8"?>
-          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-          <plist version="1.0"><dict>
-            <key>com.apple.security.application-groups</key><array><string>$GROUP</string></array>
-            <key>keychain-access-groups</key><array><string>*.$BASE.*</string></array>
-          </dict></plist>
-          EOF
-          cat > ext-ent.plist <<EOF
-          <?xml version="1.0" encoding="UTF-8"?>
-          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-          <plist version="1.0"><dict>
-            <key>com.apple.security.application-groups</key><array><string>$GROUP</string></array>
-            <key>keychain-access-groups</key><array><string>*.$BASE.*</string></array>
-            <key>com.apple.developer.networking.networkextension</key><array><string>packet-tunnel-provider</string></array>
-          </dict></plist>
-          EOF
+          printf '%s\n' '<?xml version="1.0" encoding="UTF-8"?>' '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">' '<plist version="1.0"><dict>' "  <key>com.apple.security.application-groups</key><array><string>$GROUP</string></array>" "  <key>keychain-access-groups</key><array><string>*.$BASE.*</string></array>" '</dict></plist>' > app-ent.plist
+          printf '%s\n' '<?xml version="1.0" encoding="UTF-8"?>' '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">' '<plist version="1.0"><dict>' "  <key>com.apple.security.application-groups</key><array><string>$GROUP</string></array>" "  <key>keychain-access-groups</key><array><string>*.$BASE.*</string></array>" "  <key>com.apple.developer.networking.networkextension</key><array><string>packet-tunnel-provider</string></array>" '</dict></plist>' > ext-ent.plist
           EXT="$APP/PlugIns/$(basename "$APP" .app).extension.app"
-          [ -d "$EXT" ] || EXT=$(find "$APP/PlugIns" -name "*.app" | grep -i "extension\|tunnel" | head -1)
-          echo "EXT=$EXT"
-          if [ -d "$EXT" ]; then
+          [ -d "$EXT" ] || EXT=$(find "$APP/PlugIns" -name "*.app" 2>/dev/null | head -1)
+          if [ -n "$EXT" ] && [ -d "$EXT" ]; then
             EXTID=$(plutil -extract CFBundleIdentifier raw "$EXT/Info.plist")
             sed -i '' "s|\*.$BASE.*|\*.$EXTID.*|g" ext-ent.plist
             ldid -Sext-ent.plist "$EXT/$(plutil -extract CFBundleExecutable raw "$EXT/Info.plist")"
           fi
           ldid -Sapp-ent.plist "$APP/$(plutil -extract CFBundleExecutable raw "$APP/Info.plist")"
-          mkdir -p Payload
-          cp -R "$APP" Payload/
+          mkdir -p Payload && cp -R "$APP" Payload/
           zip -qry Clash-iOS14.tipa Payload
+          ls -lh Clash-iOS14.tipa
 
       - name: Upload TIPA
         if: success()
@@ -139,7 +98,7 @@ jobs:
           name: Clash-iOS14-tipa
           path: Clash-iOS14.tipa
 
-      - name: Upload build errors
+      - name: Upload errors
         if: failure()
         uses: actions/upload-artifact@v4
         with:
