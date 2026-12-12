@@ -362,3 +362,36 @@ for _f in pathlib.Path("apple/ClashClientKit").rglob("*.swift"):
     # The shim adds String(localized:) for iOS 14 — no need to replace call sites
     # Just leave the call sites as-is; the shim init handles them
     pass
+
+# Fix Button(role:) calls — replace role param
+for d2 in dirs:
+    for f2 in d2.rglob("*.swift"):
+        if f2.name in SKIP:
+            continue
+        s2 = f2.read_text(encoding="utf-8")
+        o2 = s2
+        # Button(role: .destructive) { ... } -> Button { ... }
+        s2 = re.sub(r"Button\(role:\s*\.\w+\)\s*\{", "Button {", s2)
+        # Button("title", role: .destructive, action: ...) -> Button("title", action: ...)
+        s2 = re.sub(r"(Button\([^)]*?),\s*role:\s*\.\w+\s*,\s*action:", r"\1, action:", s2)
+        # Button("title", role: .destructive) { ... } -> Button("title") { ... }
+        s2 = re.sub(r"(Button\([^)]*?),\s*role:\s*\.\w+\s*\)\s*\{", r"\1) {", s2)
+        # Fix .background(.bar) and .background(.thinMaterial) etc
+        s2 = s2.replace(".background(.bar)", ".background(Color(UIColor.systemBackground))")
+        s2 = s2.replace(".fill(.bar)", ".fill(Color(UIColor.systemBackground))")
+        # Fix Color(uiColor:) -> Color(UIColor)
+        s2 = s2.replace("Color(uiColor: ", "Color(UIColor(")
+        # Fix symbolRenderingMode(.palette) — just remove it
+        s2 = re.sub(r"\.symbolRenderingMode\(\.\w+\)", "", s2)
+        # Fix controlGroupStyle(.navigation) — just remove it
+        s2 = re.sub(r"\.controlGroupStyle\(\.\w+\)", "", s2)
+        # Fix .navigationSplitViewStyle(.balanced) — just remove it
+        s2 = re.sub(r"\.navigationSplitViewStyle\(\.\w+\)", "", s2)
+        # Fix .formatted(.number.locale(...)) -> ClashCopy.count
+        s2 = re.sub(r"(\w+)\.formatted\(\.number\.locale\((\w+)\)\)", r"ClashCopy.count(\1, locale: \2)", s2)
+        # Fix Date.FormatStyle usage
+        s2 = s2.replace("Date.FormatStyle(date: .abbreviated, time: .shortened)", "DateFormatter()")
+        s2 = s2.replace("Date.FormatStyle(date: .omitted, time: .standard, locale: locale)", "DateFormatter()")
+        if s2 != o2:
+            f2.write_text(s2, encoding="utf-8", newline="\n")
+            changed.append(str(f2) + " (batch fixes)")
