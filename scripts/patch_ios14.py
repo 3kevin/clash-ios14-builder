@@ -193,9 +193,9 @@ for _f in pathlib.Path("apple/ClashClientUI").rglob("*.swift"):
     _o = _s
 
     # Date.FormatStyle -> DateFormatter (robust)
-    _s = _re.sub(r"Date\.FormatStyle\(date:\s*\.\w+,\s*time:\s*\.\w+(?:,\s*locale:\s*\w+)?\)", "DateFormatter()", _s)
-    _s = _re.sub(r"\.formatted\(\.relative\([^)]+\)\)", ".formatted(date: .abbreviated, time: .omitted)", _s)
-    _s = _re.sub(r"\.formatted\(\.dateTime[^)]*\)", ".formatted(date: .abbreviated, time: .omitted)", _s)
+    # Date.FormatStyle handled by targeted script
+    # .formatted(.relative) handled by targeted script
+    # .formatted(.dateTime) handled by targeted script
 
     # .foregroundColor(.secondary) -> .foregroundColor(Color.secondary)
     _s = _s.replace(".foregroundColor(.secondary)", ".foregroundColor(Color.secondary)")
