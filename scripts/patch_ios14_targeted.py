@@ -395,3 +395,91 @@ for d2 in dirs:
         if s2 != o2:
             f2.write_text(s2, encoding="utf-8", newline="\n")
             changed.append(str(f2) + " (batch fixes)")
+
+# ===== Remaining iOS 15+ API fixes =====
+
+# Fix Date.FormatStyle usage
+replace_in("apple/ClashClientUI/Sources/ClashClientUI/Design/ClashSubscriptionUsageFormat.swift", [
+    ("""    static func timeStyle(locale: Locale) -> Date.FormatStyle {
+        Date.FormatStyle(date: .omitted, time: .standard, locale: locale)
+    }""",
+     """    static func timeStyle(locale: Locale) -> DateFormatter {
+        let formatter = DateFormatter()
+        formatter.dateStyle = .none
+        formatter.timeStyle = .medium
+        formatter.locale = locale
+        return formatter
+    }"""),
+    ("time: Date.FormatStyle\n    ) -> ClashActivityRowText {", "time: DateFormatter\n    ) -> ClashActivityRowText {"),
+    ("time: moment.map { time.format($0) }", "time: moment.map { time.string(from: $0) }"),
+    ("private var time: (locale: Locale, style: Date.FormatStyle)?", "private var time: (locale: Locale, style: DateFormatter)?"),
+])
+
+# Fix submitLabel / textInputAutocapitalization / monospacedDigit / monospaced
+for d2 in dirs:
+    for f2 in d2.rglob("*.swift"):
+        if f2.name in SKIP: continue
+        s2 = f2.read_text(encoding="utf-8")
+        o2 = s2
+        s2 = re.sub(r"\.submitLabel\(\.\w+\)", "", s2)
+        s2 = re.sub(r"\.textInputAutocapitalization\(\.\w+\)", "", s2)
+        s2 = re.sub(r"\.monospacedDigit\(\)", "", s2)
+        s2 = re.sub(r"\.monospaced\(\)", "", s2)
+        if s2 != o2:
+            f2.write_text(s2, encoding="utf-8", newline="\n")
+            changed.append(str(f2) + " (cosmetic)")
+
+# Fix TextField init forms
+replace_in("apple/ClashClientUI/Sources/ClashClientUI/Features/Profiles/ClashConfigurationCreationView.swift", [
+    ("""        TextField(
+            text: text,
+            prompt: Text(placeholder)
+        )""",
+     """        TextField("", text: text)"""),
+])
+replace_in("apple/ClashClientUI/Sources/ClashClientUI/Features/Module/ClashModuleSettingsSection.swift", [
+    ("""                TextField(text: text(for: row.id),
+                          prompt: Text(placeholder),
+                          label: {})""",
+     """                TextField("", text: text(for: row.id))"""),
+])
+
+# Fix Button role init
+for d2 in dirs:
+    for f2 in d2.rglob("*.swift"):
+        if f2.name in SKIP: continue
+        s2 = f2.read_text(encoding="utf-8")
+        o2 = s2
+        s2 = re.sub(r"Button\(role:\s*\.\w+\)\s*\{", "Button {", s2)
+        s2 = re.sub(r"(Button\([^)]*?),\s*role:\s*\.\w+\s*,\s*action:", r"\1, action:", s2)
+        s2 = re.sub(r"(Button\([^)]*?),\s*role:\s*\.\w+\s*\)\s*\{", r"\1) {", s2)
+        if s2 != o2:
+            f2.write_text(s2, encoding="utf-8", newline="\n")
+            changed.append(str(f2) + " (button role)")
+
+# Fix Color.systemColor usage
+for d2 in dirs:
+    for f2 in d2.rglob("*.swift"):
+        if f2.name in SKIP: continue
+        s2 = f2.read_text(encoding="utf-8")
+        o2 = s2
+        s2 = s2.replace("Color.secondary", "Color(UIColor.secondaryLabel)")
+        s2 = s2.replace("Color.primary", "Color(UIColor.label)")
+        s2 = s2.replace("Color.tertiary", "Color(UIColor.tertiaryLabel)")
+        s2 = s2.replace("Color.quaternary", "Color(UIColor.quaternaryLabel)")
+        s2 = s2.replace(".fill(.bar)", ".fill(Color(UIColor.systemBackground))")
+        s2 = s2.replace(".background(.bar)", ".background(Color(UIColor.systemBackground))")
+        s2 = s2.replace("Color(uiColor: ", "Color(UIColor(")
+        if s2 != o2:
+            f2.write_text(s2, encoding="utf-8", newline="\n")
+            changed.append(str(f2) + " (colors)")
+
+# Fix ClashEditing message closure
+replace_in("apple/ClashClientUI/Sources/ClashClientUI/Components/ClashEditing.swift", [
+    ("""        } message: {
+            if let message { Text(clash: message) }
+        }""",
+     """        } message: {
+            if let msg = message { Text(clash: msg) }
+        }"""),
+])
