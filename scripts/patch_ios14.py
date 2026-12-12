@@ -234,6 +234,59 @@ for _f in pathlib.Path("apple/ClashClientUI").rglob("*.swift"):
         _f.write_text(_s, encoding="utf-8", newline="\n")
         changed.append(str(_f) + " (comprehensive fixes)")
 
+
+# ===== Comprehensive UI package fixes =====
+import re as _re2
+
+for _f in pathlib.Path("apple/ClashClientUI").rglob("*.swift"):
+    if _f.name == "Compat14.swift": continue
+    _s = _f.read_text(encoding="utf-8")
+    _o = _s
+
+    # Date.FormatStyle -> DateFormatter (multi-line aware)
+    _s = _re2.sub(r"Date\.FormatStyle\([^)]+\)", "DateFormatter()", _s)
+    _s = _re2.sub(r"time:\s*Date\.FormatStyle", "time: DateFormatter", _s)
+    _s = _s.replace("time.format($0)", "time.string(from: $0)")
+    _s = _s.replace("style: Date.FormatStyle", "style: DateFormatter")
+
+    # .formatted(.relative(...)) -> DateFormatter
+    _s = _re2.sub(r"\.formatted\(\.relative\([^)]+\)\)", ".formatted(date: .abbreviated, time: .omitted)", _s)
+
+    # .foregroundColor(.secondary) -> .foregroundColor(Color.secondary)
+    _s = _s.replace(".foregroundColor(.secondary)", ".foregroundColor(Color.secondary)")
+    _s = _s.replace(".foregroundColor(.primary)", ".foregroundColor(Color.primary)")
+    _s = _s.replace(".foregroundColor(.tertiary)", ".foregroundColor(Color.tertiary)")
+    _s = _s.replace(".foregroundColor(.quaternary)", ".foregroundColor(Color.quaternary)")
+
+    # Button role init
+    _s = _re2.sub(r"Button\(role:\s*\.\w+\)\s*\{", "Button {", _s)
+    _s = _re2.sub(r"(Button\([^)]*?),\s*role:\s*\.\w+\s*,\s*action:", r"\1, action:", _s)
+    _s = _re2.sub(r"(Button\([^)]*?),\s*role:\s*\.\w+\s*\)\s*\{", r"\1) {", _s)
+
+    # TextField init(text:prompt:label:) -> TextField("", text:)
+    _s = _re2.sub(r"TextField\(\s*text:\s*([^,]+),\s*prompt:\s*Text\([^)]+\),\s*label:\s*\{[^}]*\}\s*\)",
+                 r'TextField("", text: \1)', _s)
+    _s = _re2.sub(r"TextField\(\s*text:\s*([^,]+),\s*prompt:\s*Text\([^)]+\)\s*\)",
+                 r'TextField("", text: \1)', _s)
+
+    # Remove iOS 15+ cosmetic modifiers
+    _s = _re2.sub(r"\.textInputAutocapitalization\(\.\w+\)", "", _s)
+    _s = _re2.sub(r"\.submitLabel\(\.\w+\)", "", _s)
+    _s = _re2.sub(r"\.monospacedDigit\(\)", "", _s)
+    _s = _re2.sub(r"\.monospaced\(\)", "", _s)
+
+    # Fix background(_:in:fillStyle:)
+    _s = _re2.sub(r"\.background\(\.bar,\s*in:\s*\w+\)", ".background(Color(UIColor.systemBackground))", _s)
+    _s = _re2.sub(r"\.background\(Color\.systemBackground,\s*in:\s*\w+\)", ".background(Color(UIColor.systemBackground))", _s)
+
+    # Fix main actor isolation
+    _s = _s.replace("await refresh()", "await MainActor.run { await refresh() }")
+    _s = _s.replace("await load()", "await MainActor.run { await load() }")
+
+    if _s != _o:
+        _f.write_text(_s, encoding="utf-8", newline="\n")
+        changed.append(str(_f) + " (UI fixes)")
+
 # targeted hand-fixes (deterministic, see scripts/patch_ios14_targeted.py)
 exec(pathlib.Path("scripts/patch_ios14_targeted.py").read_text(encoding="utf-8"), globals())
 print(f"patched {len(changed)} files")
