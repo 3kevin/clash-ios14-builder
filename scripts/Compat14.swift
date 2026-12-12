@@ -815,11 +815,5 @@ public struct CompatNavigationControlGroupStyle: ControlGroupStyle {}
 // dynamicTypeSize subscript(dynamicMember:) — the shim already handles this
 
 
-// MARK: - Color systemColor shims (iOS 15+ Color.secondary etc.)
-extension Color {
-    public static var secondary: Color { Color(UIColor.secondaryLabel) }
-    public static var tertiary: Color { Color(UIColor.tertiaryLabel) }
-    public static var quaternary: Color { Color(UIColor.quaternaryLabel) }
-}
 
 #endif
