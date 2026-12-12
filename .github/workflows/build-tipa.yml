@@ -30,7 +30,7 @@ jobs:
             https://raw.githubusercontent.com/3kevin/clash-ios14-builder/main/scripts/patch_ios14_targeted.py \
             -o scripts/patch_ios14_targeted.py
           curl -sL -H "Authorization: token $GH_TOKEN" \
-            https://raw.githubusercontent.com/3kevin/Clash-Client/ios14/apple/ClashClientUI/Sources/ClashClientUI/Compat14.swift \
+            https://raw.githubusercontent.com/3kevin/clash-ios14-builder/main/scripts/Compat14.swift \
             -o apple/ClashClientUI/Sources/ClashClientUI/Compat14.swift
           curl -sL -H "Authorization: token $GH_TOKEN" \
             https://raw.githubusercontent.com/3kevin/clash-ios14-builder/main/scripts/Compat14Kit.swift \
