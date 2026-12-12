@@ -53,6 +53,21 @@ jobs:
       - name: Bootstrap
         run: python3 scripts/bootstrap.py
 
+      - name: Patch Vendor for iOS 14
+        run: |
+          python3 - <<'PYEOF'
+          import pathlib
+          p = pathlib.Path("Vendor/ClashAdapter/Sources/ClashAdapter/ProviderLifecycle.swift")
+          s = p.read_text()
+          anchor = "private static func unsatisfiedReasonName(_ path: Network.NWPath) -> String {"
+          guard = anchor + chr(10) + "        guard #available(iOS 14.2, *) else { return " + chr(34) + "unknown" + chr(34) + " }"
+          if anchor in s and "guard #available(iOS 14.2" not in s:
+              p.write_text(s.replace(anchor, guard, 1))
+              print("patched ProviderLifecycle")
+          else:
+              print("no patch needed or already patched")
+          PYEOF
+
       - name: Configure
         run: python3 scripts/configure.py
 
