@@ -314,3 +314,51 @@ replace_in("apple/ClashClientUI/Sources/ClashClientUI/Features/Tunnel/ClashTunne
         return true
     }"""),
 ])
+
+# ===== ClashClientKit: CloudKit + String(localized) iOS 14 fixes =====
+
+# Create Compat14Kit.swift in ClashClientKit
+import shutil
+_kit_src = pathlib.Path("scripts/Compat14Kit.swift")
+_kit_dst = pathlib.Path("apple/ClashClientKit/Sources/ClashClientKit/Compat14Kit.swift")
+if _kit_src.exists():
+    shutil.copy(str(_kit_src), str(_kit_dst))
+    print("Compat14Kit.swift copied to ClashClientKit")
+
+# Replace CloudKit async API calls with compat wrappers
+replace_in("apple/ClashClientKit/Sources/ClashClientKit/CloudKitBackupRecordSink.swift", [
+    ("""            _ = try await container.privateCloudDatabase.modifyRecords(
+                saving: [record], deleting: [], savePolicy: .allKeys, atomically: true
+            )""",
+     """            try await container.privateCloudDatabase.compatModifyRecords(saving: [record], deleting: [])"""),
+    ("""            _ = try await container.privateCloudDatabase.modifyRecords(
+                saving: [], deleting: [CKRecord.ID(recordName: installID)], savePolicy: .allKeys, atomically: true
+            )""",
+     """            try await container.privateCloudDatabase.compatModifyRecords(saving: [], deleting: [CKRecord.ID(recordName: installID)])"""),
+])
+
+replace_in("apple/ClashClientKit/Sources/ClashClientKit/CloudKitBackupRecordSource.swift", [
+    ("""            let (matches, _) = try await container.privateCloudDatabase.records(
+                matching: query, desiredKeys: BackupRecordSchema.summaryKeys, resultsLimit: 50
+            )
+            let summaries = matches.compactMap { _, result -> BackupRecordSummary? in
+                guard case .success(let record) = result else { return nil }
+                return Self.summary(from: record)
+            }
+            return summaries.sorted { ($0.exportedAt ?? .distantPast) > ($1.exportedAt ?? .distantPast) }""",
+     """            let matches = try await container.privateCloudDatabase.compatRecords(matching: query, desiredKeys: BackupRecordSchema.summaryKeys, resultsLimit: 50)
+            let summaries = matches.map { Self.summary(from: $0) }
+            return summaries.sorted { ($0.exportedAt ?? .distantPast) > ($1.exportedAt ?? .distantPast) }"""),
+])
+
+# Replace String(localized:) calls with NSLocalizedString
+for _f in pathlib.Path("apple/ClashClientKit").rglob("*.swift"):
+    if _f.name == "Compat14Kit.swift":
+        continue
+    _s = _f.read_text(encoding="utf-8")
+    _s2 = _s.replace('String(localized: "', 'NSLocalizedString("')
+    # Fix closing: NSLocalizedString("key") -> NSLocalizedString("key", tableName: nil, bundle: .main, value: "key", comment: "")
+    # Actually simpler: just use the shim init which is already available
+    # The shim adds String(localized:) for iOS 14 — no need to replace call sites
+    # Just leave the call sites as-is; the shim init handles them
+    pass
