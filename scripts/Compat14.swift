@@ -792,7 +792,7 @@ public struct CompatNumberStyle: Sendable {
 }
 
 // Section("...") { } — iOS 15+
-extension Section where Parent == Text, Footer == EmptyView {
+extension Section where Parent == Text, Footer == EmptyView, Content: View {
     public init(_ titleKey: LocalizedStringKey, @ViewBuilder content: () -> Content) {
         self.init(header: Text(titleKey), content: content)
     }
