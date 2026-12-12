@@ -463,10 +463,10 @@ for d2 in dirs:
         if f2.name in SKIP: continue
         s2 = f2.read_text(encoding="utf-8")
         o2 = s2
-        s2 = s2.replace("Color.secondary", "Color(UIColor.secondaryLabel)")
-        s2 = s2.replace("Color.primary", "Color(UIColor.label)")
-        s2 = s2.replace("Color.tertiary", "Color(UIColor.tertiaryLabel)")
-        s2 = s2.replace("Color.quaternary", "Color(UIColor.quaternaryLabel)")
+        
+        
+        
+        
         s2 = s2.replace(".fill(.bar)", ".fill(Color(UIColor.systemBackground))")
         s2 = s2.replace(".background(.bar)", ".background(Color(UIColor.systemBackground))")
         s2 = s2.replace("Color(uiColor: ", "Color(UIColor(")
