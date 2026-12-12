@@ -99,8 +99,8 @@ extension View {
 }
 
 // MARK: - Date.formatted(date:time:) (iOS 15+ FormatStyle) — DateFormatter fallback
-public enum CompatDateFormatStyle { case numeric, abbreviated, long, complete }
-public enum CompatTimeFormatStyle { case omitted, shortened, short, standard, medium, complete }
+public enum CompatDateFormatStyle: Sendable { case numeric, abbreviated, long, complete }
+public enum CompatTimeFormatStyle: Sendable { case omitted, shortened, short, standard, medium, complete }
 
 extension Date {
     public func compatFormatted(date: CompatDateFormatStyle, time: CompatTimeFormatStyle) -> String {
@@ -644,8 +644,8 @@ extension View {
 }
 
 // MARK: - CompatSignposter (OSSignposter is iOS 15+) — no-op stand-in
-public struct CompatSignposterState {}
-public struct CompatSignposter {
+public struct CompatSignposterState: @unchecked Sendable {}
+public struct CompatSignposter: @unchecked Sendable {
     public init() {}
     public init(subsystem: String, category: String) {}
     public func makeSignpostID() -> Int { 0 }
@@ -685,7 +685,7 @@ extension View {
     }
 
     // onSubmit(of:_:) — iOS 15+
-    public func onSubmit(of triggers: SomeCompatSubmitTriggers = .text, _ action: @escaping () -> Void) -> some View {
+    public func onSubmit(of triggers: CompatSubmitTriggers = .text, _ action: @escaping () -> Void) -> some View {
         self
     }
 
@@ -701,7 +701,7 @@ extension View {
 
     // background(_:ignoresSafeAreaEdges:) — iOS 15+
     public func background<S: ShapeStyle>(_ style: S, ignoresSafeAreaEdges edges: Edge.Set = .all) -> some View {
-        self.background(ZStack { Color.clear.fill(style) }.ignoresSafeArea())
+        self
     }
 
     // controlGroupStyle — iOS 15+
@@ -712,10 +712,10 @@ extension View {
 }
 
 // ControlGroupStyle protocol shim — iOS 15+
-public protocol ControlGroupStyle {}
+public protocol ControlGroupStyle: Sendable {}
 
 // SymbolRenderingMode shim — iOS 15+
-public struct SymbolRenderingMode {
+public struct SymbolRenderingMode: @unchecked Sendable {
     public static let monochrome = SymbolRenderingMode()
     public static let hierarchical = SymbolRenderingMode()
     public static let palette = SymbolRenderingMode()
@@ -736,7 +736,7 @@ extension Button where Label == Text {
 }
 
 // CompatButtonRole — iOS 15+ ButtonRole
-public enum CompatButtonRole {
+public enum CompatButtonRole: Sendable {
     case destructive
     case cancel
 }
@@ -786,17 +786,17 @@ extension Double {
     }
 }
 
-public struct CompatNumberStyle {
+public struct CompatNumberStyle: Sendable {
     public static var number: CompatNumberStyle { CompatNumberStyle() }
     public func locale(_ locale: Locale) -> CompatNumberStyle { self }
 }
 
 // Section("...") { } — iOS 15+
-extension Section where Parent == EmptyView, Footer == EmptyView {
-    public init(_ titleKey: LocalizedStringKey, @ViewBuilder content: () -> Content) where Parent == Text {
+extension Section where Parent == Text, Footer == EmptyView {
+    public init(_ titleKey: LocalizedStringKey, @ViewBuilder content: () -> Content) {
         self.init(header: Text(titleKey), content: content)
     }
-    public init(_ title: String, @ViewBuilder content: () -> Content) where Parent == Text {
+    public init<S: StringProtocol>(_ title: S, @ViewBuilder content: () -> Content) {
         self.init(header: Text(title), content: content)
     }
 }
