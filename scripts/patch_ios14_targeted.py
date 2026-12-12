@@ -637,3 +637,101 @@ for d2 in dirs:
         if s2 != o2:
             f2.write_text(s2, encoding="utf-8", newline="\n")
             changed.append(str(f2) + " (robust fixes)")
+
+# ===== Precise fixes for remaining errors =====
+
+# Fix ClashSubscriptionUsageFormat.swift — Date.FormatStyle
+replace_in("apple/ClashClientUI/Sources/ClashClientUI/Design/ClashSubscriptionUsageFormat.swift", [
+    ("Date.FormatStyle(date: .omitted, time: .standard, locale: locale)", "DateFormatter()"),
+    ("time: Date.FormatStyle", "time: DateFormatter"),
+    ("time.format($0)", "time.string(from: $0)"),
+    ("style: Date.FormatStyle", "style: DateFormatter"),
+])
+
+# Fix ClashActivityDetailViews.swift — Date.FormatStyle
+replace_in("apple/ClashClientUI/Sources/ClashClientUI/Features/Activity/ClashActivityDetailViews.swift", [
+    ("Date.FormatStyle(date: .omitted, time: .standard, locale: locale)", "DateFormatter()"),
+    ("Date.FormatStyle(date: .abbreviated, time: .shortened)", "DateFormatter()"),
+    ("time: Date.FormatStyle", "time: DateFormatter"),
+    ("time.format($0)", "time.string(from: $0)"),
+    ("style: Date.FormatStyle", "style: DateFormatter"),
+])
+
+# Fix ClashProfilesView.swift — .formatted(.relative)
+replace_in("apple/ClashClientUI/Sources/ClashClientUI/Features/Profiles/ClashProfilesView.swift", [
+    (".formatted(.relative(presentation: .numeric, unitsStyle: .wide))", ".formatted(date: .abbreviated, time: .omitted)"),
+])
+
+# Fix ClashTowerRulesView.swift — .formatted(.relative) and background(_:in:)
+replace_in("apple/ClashClientUI/Sources/ClashClientUI/Features/Profiles/ClashTowerRulesView.swift", [
+    (".formatted(.relative(presentation: .numeric, unitsStyle: .wide))", ".formatted(date: .abbreviated, time: .omitted)"),
+])
+
+# Fix TextField init forms
+replace_in("apple/ClashClientUI/Sources/ClashClientUI/Features/Profiles/ClashConfigurationCreationView.swift", [
+    ("""        TextField(
+            text: text,
+            prompt: Text(placeholder)
+        )""",
+     """        TextField("", text: text)"""),
+])
+replace_in("apple/ClashClientUI/Sources/ClashClientUI/Features/Module/ClashModuleSettingsSection.swift", [
+    ("""                TextField(text: text(for: row.id),
+                          prompt: Text(placeholder),
+                          label: {})""",
+     """                TextField("", text: text(for: row.id))"""),
+])
+
+# Fix ClashModuleDetailView.swift — TextField init
+replace_in("apple/ClashClientUI/Sources/ClashClientUI/Features/Module/ClashModuleDetailView.swift", [
+    ("""                TextField(text: nameText(snapshot, ownName: ownName),
+                          prompt: Text(verbatim: ownName)) {
+                    Text("Name")
+                }""",
+     """                TextField("", text: nameText(snapshot, ownName: ownName))"""),
+])
+
+# Fix Button role init
+for d2 in dirs:
+    for f2 in d2.rglob("*.swift"):
+        if f2.name in SKIP: continue
+        s2 = f2.read_text(encoding="utf-8")
+        o2 = s2
+        s2 = re.sub(r"Button\(role:\s*\.\w+\)\s*\{", "Button {", s2)
+        s2 = re.sub(r"(Button\([^)]*?),\s*role:\s*\.\w+\s*,\s*action:", r"\1, action:", s2)
+        s2 = re.sub(r"(Button\([^)]*?),\s*role:\s*\.\w+\s*\)\s*\{", r"\1) {", s2)
+        if s2 != o2:
+            f2.write_text(s2, encoding="utf-8", newline="\n")
+            changed.append(str(f2) + " (button role)")
+
+# Fix textInputAutocapitalization / submitLabel
+for d2 in dirs:
+    for f2 in d2.rglob("*.swift"):
+        if f2.name in SKIP: continue
+        s2 = f2.read_text(encoding="utf-8")
+        o2 = s2
+        s2 = re.sub(r"\.textInputAutocapitalization\(\.\w+\)", "", s2)
+        s2 = re.sub(r"\.submitLabel\(\.\w+\)", "", s2)
+        if s2 != o2:
+            f2.write_text(s2, encoding="utf-8", newline="\n")
+            changed.append(str(f2) + " (cosmetic)")
+
+# Fix background(_:in:fillStyle:)
+for d2 in dirs:
+    for f2 in d2.rglob("*.swift"):
+        if f2.name in SKIP: continue
+        s2 = f2.read_text(encoding="utf-8")
+        o2 = s2
+        s2 = re.sub(r"\.background\(\.bar,\s*in:\s*\w+\)", ".background(Color(UIColor.systemBackground))", s2)
+        s2 = re.sub(r"\.background\(Color\.systemBackground,\s*in:\s*\w+\)", ".background(Color(UIColor.systemBackground))", s2)
+        if s2 != o2:
+            f2.write_text(s2, encoding="utf-8", newline="\n")
+            changed.append(str(f2) + " (background)")
+
+# Fix main actor isolation
+replace_in("apple/ClashClientUI/Sources/ClashClientUI/Features/DNS/ClashDNSView.swift", [
+    ("await refresh()", "await MainActor.run { await refresh() }"),
+])
+replace_in("apple/ClashClientUI/Sources/ClashClientUI/Features/Profiles/ClashTowerRulesView.swift", [
+    ("await load()", "await MainActor.run { await load() }"),
+])
