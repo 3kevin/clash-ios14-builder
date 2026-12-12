@@ -483,3 +483,103 @@ replace_in("apple/ClashClientUI/Sources/ClashClientUI/Components/ClashEditing.sw
             if let msg = message { Text(clash: msg) }
         }"""),
 ])
+
+# ===== Fix remaining iOS 15+ API issues =====
+
+# Fix .foregroundColor(.secondary) -> .foregroundColor(Color.secondary)
+# This makes .secondary resolve to Color.secondary (iOS 13+) instead of HierarchicalShapeStyle.secondary (iOS 15+)
+for d2 in dirs:
+    for f2 in d2.rglob("*.swift"):
+        if f2.name in SKIP: continue
+        s2 = f2.read_text(encoding="utf-8")
+        o2 = s2
+        s2 = s2.replace(".foregroundColor(.secondary)", ".foregroundColor(Color.secondary)")
+        s2 = s2.replace(".foregroundColor(.primary)", ".foregroundColor(Color.primary)")
+        s2 = s2.replace(".foregroundColor(.tertiary)", ".foregroundColor(Color.tertiary)")
+        s2 = s2.replace(".foregroundColor(.quaternary)", ".foregroundColor(Color.quaternary)")
+        if s2 != o2:
+            f2.write_text(s2, encoding="utf-8", newline="\n")
+            changed.append(str(f2) + " (fg color fixes)")
+
+# Fix Date.FormatStyle in ClashSubscriptionUsageFormat
+replace_in("apple/ClashClientUI/Sources/ClashClientUI/Design/ClashSubscriptionUsageFormat.swift", [
+    ("""    static func timeStyle(locale: Locale) -> Date.FormatStyle {
+        Date.FormatStyle(date: .omitted, time: .standard, locale: locale)
+    }""",
+     """    static func timeStyle(locale: Locale) -> DateFormatter {
+        let formatter = DateFormatter()
+        formatter.dateStyle = .none
+        formatter.timeStyle = .medium
+        formatter.locale = locale
+        return formatter
+    }"""),
+    ("time: Date.FormatStyle\n    ) -> ClashActivityRowText {", "time: DateFormatter\n    ) -> ClashActivityRowText {"),
+    ("time: moment.map { time.format($0) }", "time: moment.map { time.string(from: $0) }"),
+    ("private var time: (locale: Locale, style: Date.FormatStyle)?", "private var time: (locale: Locale, style: DateFormatter)?"),
+])
+
+# Fix Button role init
+for d2 in dirs:
+    for f2 in d2.rglob("*.swift"):
+        if f2.name in SKIP: continue
+        s2 = f2.read_text(encoding="utf-8")
+        o2 = s2
+        s2 = re.sub(r"Button\(role:\s*\.\w+\)\s*\{", "Button {", s2)
+        s2 = re.sub(r"(Button\([^)]*?),\s*role:\s*\.\w+\s*,\s*action:", r"\1, action:", s2)
+        s2 = re.sub(r"(Button\([^)]*?),\s*role:\s*\.\w+\s*\)\s*\{", r"\1) {", s2)
+        if s2 != o2:
+            f2.write_text(s2, encoding="utf-8", newline="\n")
+            changed.append(str(f2) + " (button role)")
+
+# Fix TextField init(text:prompt:label:)
+replace_in("apple/ClashClientUI/Sources/ClashClientUI/Features/Module/ClashModuleSettingsSection.swift", [
+    ("""                TextField(text: text(for: row.id),
+                          prompt: Text(placeholder),
+                          label: {})""",
+     """                TextField("", text: text(for: row.id))"""),
+])
+replace_in("apple/ClashClientUI/Sources/ClashClientUI/Features/Profiles/ClashConfigurationCreationView.swift", [
+    ("""        TextField(
+            text: text,
+            prompt: Text(placeholder)
+        )""",
+     """        TextField("", text: text)"""),
+])
+
+# Fix textInputAutocapitalization
+for d2 in dirs:
+    for f2 in d2.rglob("*.swift"):
+        if f2.name in SKIP: continue
+        s2 = f2.read_text(encoding="utf-8")
+        o2 = s2
+        s2 = re.sub(r"\.textInputAutocapitalization\(\.\w+\)", "", s2)
+        s2 = re.sub(r"\.submitLabel\(\.\w+\)", "", s2)
+        if s2 != o2:
+            f2.write_text(s2, encoding="utf-8", newline="\n")
+            changed.append(str(f2) + " (cosmetic)")
+
+# Fix Date.formatted(.relative(...)) -> RelativeDateTimeFormatter
+replace_in("apple/ClashClientUI/Sources/ClashClientUI/Features/Profiles/ClashProfilesView.swift", [
+    ("Date(timeIntervalSince1970: TimeInterval(expire)).formatted(.relative(presentation: .numeric, unitsStyle: .wide))",
+     "ClashCopy.relativeDate(from: Date(timeIntervalSince1970: TimeInterval(expire)))"),
+])
+
+# Fix background(_:in:fillStyle:) — iOS 15+
+for d2 in dirs:
+    for f2 in d2.rglob("*.swift"):
+        if f2.name in SKIP: continue
+        s2 = f2.read_text(encoding="utf-8")
+        o2 = s2
+        s2 = re.sub(r"\.background\(\.bar,\s*in:\s*\w+\)", ".background(Color(UIColor.systemBackground))", s2)
+        s2 = re.sub(r"\.background\(Color\.systemBackground,\s*in:\s*\w+\)", ".background(Color(UIColor.systemBackground))", s2)
+        if s2 != o2:
+            f2.write_text(s2, encoding="utf-8", newline="\n")
+            changed.append(str(f2) + " (background in)")
+
+# Fix main actor isolation — wrap in MainActor.run
+replace_in("apple/ClashClientUI/Sources/ClashClientUI/Features/DNS/ClashDNSView.swift", [
+    ("await refresh()", "await MainActor.run { await refresh() }"),
+])
+replace_in("apple/ClashClientUI/Sources/ClashClientUI/Features/Profiles/ClashTowerRulesView.swift", [
+    ("await load()", "await MainActor.run { await load() }"),
+])
