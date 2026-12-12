@@ -583,3 +583,57 @@ replace_in("apple/ClashClientUI/Sources/ClashClientUI/Features/DNS/ClashDNSView.
 replace_in("apple/ClashClientUI/Sources/ClashClientUI/Features/Profiles/ClashTowerRulesView.swift", [
     ("await load()", "await MainActor.run { await load() }"),
 ])
+
+# ===== Robust regex fixes for remaining iOS 15+ APIs =====
+
+import re
+
+for d2 in dirs:
+    for f2 in d2.rglob("*.swift"):
+        if f2.name in SKIP: continue
+        s2 = f2.read_text(encoding="utf-8")
+        o2 = s2
+
+        # Fix Date.FormatStyle -> DateFormatter (robust regex)
+        s2 = re.sub(r"Date\.FormatStyle\(date:\s*\.(\w+),\s*time:\s*\.(\w+)(?:,\s*locale:\s*\w+)?\)", 
+                     r"DateFormatter()", s2)
+        s2 = re.sub(r"time:\s*Date\.FormatStyle", "time: DateFormatter", s2)
+        s2 = s2.replace("time.format($0)", "time.string(from: $0)")
+        s2 = s2.replace("style: Date.FormatStyle", "style: DateFormatter")
+
+        # Fix .foregroundColor(.secondary) -> .foregroundColor(Color.secondary)
+        s2 = s2.replace(".foregroundColor(.secondary)", ".foregroundColor(Color.secondary)")
+        s2 = s2.replace(".foregroundColor(.primary)", ".foregroundColor(Color.primary)")
+        s2 = s2.replace(".foregroundColor(.tertiary)", ".foregroundColor(Color.tertiary)")
+        s2 = s2.replace(".foregroundColor(.quaternary)", ".foregroundColor(Color.quaternary)")
+
+        # Fix Button role init (robust regex)
+        s2 = re.sub(r"Button\(role:\s*\.(\w+)\)\s*\{", "Button {", s2)
+        s2 = re.sub(r"(Button\([^)]*?),\s*role:\s*\.(\w+)\s*,\s*action:", r"\1, action:", s2)
+        s2 = re.sub(r"(Button\([^)]*?),\s*role:\s*\.(\w+)\s*\)\s*\{", r"\1) {", s2)
+
+        # Fix TextField init(text:prompt:label:) -> TextField("", text:)
+        s2 = re.sub(r"TextField\(\s*text:\s*([^,]+),\s*prompt:\s*Text\([^)]+\),\s*label:\s*\{\s*\}\s*\)",
+                     r'TextField("", text: \1)', s2)
+        s2 = re.sub(r"TextField\(\s*text:\s*([^,]+),\s*prompt:\s*Text\([^)]+\)\s*\)",
+                     r'TextField("", text: \1)', s2)
+
+        # Fix textInputAutocapitalization / submitLabel (remove)
+        s2 = re.sub(r"\.textInputAutocapitalization\(\.\w+\)", "", s2)
+        s2 = re.sub(r"\.submitLabel\(\.\w+\)", "", s2)
+
+        # Fix Date.formatted(.relative(...)) -> RelativeDateTimeFormatter
+        s2 = re.sub(r"Date\(timeIntervalSince1970:\s*TimeInterval\((\w+)\)\)\.formatted\(\.relative\([^)]+\)\)",
+                     r"ClashCopy.relativeDate(from: Date(timeIntervalSince1970: TimeInterval(\1)))", s2)
+
+        # Fix background(_:in:fillStyle:) -> background(color)
+        s2 = re.sub(r"\.background\(\.bar,\s*in:\s*\w+\)", ".background(Color(UIColor.systemBackground))", s2)
+        s2 = re.sub(r"\.background\(Color\.systemBackground,\s*in:\s*\w+\)", ".background(Color(UIColor.systemBackground))", s2)
+
+        # Fix main actor isolation — wrap in MainActor.run
+        s2 = s2.replace("await refresh()", "await MainActor.run { await refresh() }")
+        s2 = s2.replace("await load()", "await MainActor.run { await load() }")
+
+        if s2 != o2:
+            f2.write_text(s2, encoding="utf-8", newline="\n")
+            changed.append(str(f2) + " (robust fixes)")
