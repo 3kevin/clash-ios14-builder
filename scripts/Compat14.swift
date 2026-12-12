@@ -819,22 +819,8 @@ public struct CompatNavigationControlGroupStyle: ControlGroupStyle {}
 
 // MARK: - MEGA SHIM: All remaining iOS 15+ API shims
 
-// Date.FormatStyle shim
+// Date.formatted() shim
 extension Date {
-    public struct FormatStyle {
-        public init(date: CompatDateFormatStyle = .numeric, time: CompatTimeFormatStyle = .omitted, locale: Locale = .current) {}
-        public init(date: CompatDateFormatStyle = .numeric, time: CompatTimeFormatStyle = .omitted) {}
-    }
-}
-
-// Date.formatted(_ style:) shim
-extension Date {
-    public func formatted(_ style: FormatStyle) -> String {
-        let formatter = DateFormatter()
-        formatter.dateStyle = .medium
-        formatter.timeStyle = .none
-        return formatter.string(from: self)
-    }
     public func formatted() -> String {
         let formatter = DateFormatter()
         formatter.dateStyle = .medium
@@ -851,24 +837,11 @@ extension Date {
         return formatter.localizedString(for: self, relativeTo: Date())
     }
 }
-public struct CompatRelativeFormatStyle {
+public struct CompatRelativeFormatStyle: Sendable {
     public static func relative(presentation: CompatRelativePresentation = .numeric, unitsStyle: CompatRelativeUnitsStyle = .wide) -> CompatRelativeFormatStyle { CompatRelativeFormatStyle() }
 }
-public enum CompatRelativePresentation { case numeric, named, abbreviated }
-public enum CompatRelativeUnitsStyle { case wide, abbreviated, narrow, spellOut, ordinal }
-
-// Button(role:action:label:) shim
-extension Button where Label == Text {
-    public init(role: CompatButtonRole?, action: @escaping () -> Void, @ViewBuilder label: () -> Text) {
-        self.init(action: action, label: label)
-    }
-    public init(_ title: String, role: CompatButtonRole?, action: @escaping () -> Void) {
-        self.init(title, action: action)
-    }
-    public init(_ titleKey: LocalizedStringKey, role: CompatButtonRole?, action: @escaping () -> Void) {
-        self.init(titleKey, action: action)
-    }
-}
+public enum CompatRelativePresentation: Sendable { case numeric, named, abbreviated }
+public enum CompatRelativeUnitsStyle: Sendable { case wide, abbreviated, narrow, spellOut, ordinal }
 
 // TextField(text:prompt:label:) shim
 extension TextField where Label == Text {
@@ -890,24 +863,18 @@ extension View {
     }
 }
 
-// FillStyle shim
+// FillStyle shim (if not already declared)
+#if !canImport(SwiftUI, _version: "5.0")
 public struct FillStyle {
     public init(eoFill: Bool = false, antialiased: Bool = true) {}
-    public init(eoFill: Bool, antialiased: Bool) { }
-    public init() {}
 }
+#endif
 
 // tint on ShapeStyle (HierarchicalShapeStyle) — iOS 15+
-extension ShapeStyle where Self == HierarchicalShapeStyle {
-    public static var tint: HierarchicalShapeStyle { HierarchicalShapeStyle.primary }
-    public static var secondary: HierarchicalShapeStyle { HierarchicalShapeStyle.secondary }
-    public static var primary: HierarchicalShapeStyle { HierarchicalShapeStyle.primary }
-    public static var tertiary: HierarchicalShapeStyle { HierarchicalShapeStyle.tertiary }
-    public static var quaternary: HierarchicalShapeStyle { HierarchicalShapeStyle.quaternary }
-}
+
 
 // HierarchicalShapeStyle shim
-public struct HierarchicalShapeStyle {
+public struct HierarchicalShapeStyle: Sendable {
     public static let primary = HierarchicalShapeStyle()
     public static let secondary = HierarchicalShapeStyle()
     public static let tertiary = HierarchicalShapeStyle()
@@ -926,7 +893,7 @@ extension Color {
 extension View {
     public func textInputAutocapitalization(_ autocapitalization: CompatTextInputAutocapitalization?) -> some View { self }
 }
-public struct CompatTextInputAutocapitalization {
+public struct CompatTextInputAutocapitalization: Sendable {
     public static let never = CompatTextInputAutocapitalization()
     public static let words = CompatTextInputAutocapitalization()
     public static let sentences = CompatTextInputAutocapitalization()
@@ -937,7 +904,7 @@ public struct CompatTextInputAutocapitalization {
 extension View {
     public func submitLabel(_ label: CompatSubmitLabel) -> some View { self }
 }
-public struct CompatSubmitLabel {
+public struct CompatSubmitLabel: Sendable {
     public static let done = CompatSubmitLabel()
     public static let go = CompatSubmitLabel()
     public static let send = CompatSubmitLabel()
