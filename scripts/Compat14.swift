@@ -816,4 +816,137 @@ public struct CompatNavigationControlGroupStyle: ControlGroupStyle {}
 
 
 
+
+// MARK: - MEGA SHIM: All remaining iOS 15+ API shims
+
+// Date.FormatStyle shim
+extension Date {
+    public struct FormatStyle {
+        public init(date: CompatDateFormatStyle = .numeric, time: CompatTimeFormatStyle = .omitted, locale: Locale = .current) {}
+        public init(date: CompatDateFormatStyle = .numeric, time: CompatTimeFormatStyle = .omitted) {}
+    }
+}
+
+// Date.formatted(_ style:) shim
+extension Date {
+    public func formatted(_ style: FormatStyle) -> String {
+        let formatter = DateFormatter()
+        formatter.dateStyle = .medium
+        formatter.timeStyle = .none
+        return formatter.string(from: self)
+    }
+    public func formatted() -> String {
+        let formatter = DateFormatter()
+        formatter.dateStyle = .medium
+        formatter.timeStyle = .short
+        return formatter.string(from: self)
+    }
+}
+
+// Date.formatted(.relative(...)) shim
+extension Date {
+    public func formatted(_ style: CompatRelativeFormatStyle) -> String {
+        let formatter = RelativeDateTimeFormatter()
+        formatter.unitsStyle = .full
+        return formatter.localizedString(for: self, relativeTo: Date())
+    }
+}
+public struct CompatRelativeFormatStyle {
+    public static func relative(presentation: CompatRelativePresentation = .numeric, unitsStyle: CompatRelativeUnitsStyle = .wide) -> CompatRelativeFormatStyle { CompatRelativeFormatStyle() }
+}
+public enum CompatRelativePresentation { case numeric, named, abbreviated }
+public enum CompatRelativeUnitsStyle { case wide, abbreviated, narrow, spellOut, ordinal }
+
+// Button(role:action:label:) shim
+extension Button where Label == Text {
+    public init(role: CompatButtonRole?, action: @escaping () -> Void, @ViewBuilder label: () -> Text) {
+        self.init(action: action, label: label)
+    }
+    public init(_ title: String, role: CompatButtonRole?, action: @escaping () -> Void) {
+        self.init(title, action: action)
+    }
+    public init(_ titleKey: LocalizedStringKey, role: CompatButtonRole?, action: @escaping () -> Void) {
+        self.init(titleKey, action: action)
+    }
+}
+
+// TextField(text:prompt:label:) shim
+extension TextField where Label == Text {
+    public init(text: Binding<String>, prompt: Text?, label: @escaping () -> Text) {
+        self.init("", text: text)
+    }
+    public init(text: Binding<String>, prompt: Text?) {
+        self.init("", text: text)
+    }
+    public init(_ titleKey: LocalizedStringKey, text: Binding<String>, prompt: Text?) {
+        self.init(titleKey, text: text)
+    }
+}
+
+// background(_:in:fillStyle:) shim
+extension View {
+    public func background<S: ShapeStyle, T: Shape>(_ style: S, in shape: T, fillStyle: FillStyle = FillStyle()) -> some View {
+        self.background(shape.fill(style))
+    }
+}
+
+// FillStyle shim
+public struct FillStyle {
+    public init(eoFill: Bool = false, antialiased: Bool = true) {}
+    public init(eoFill: Bool, antialiased: Bool) { }
+    public init() {}
+}
+
+// tint on ShapeStyle (HierarchicalShapeStyle) — iOS 15+
+extension ShapeStyle where Self == HierarchicalShapeStyle {
+    public static var tint: HierarchicalShapeStyle { HierarchicalShapeStyle.primary }
+    public static var secondary: HierarchicalShapeStyle { HierarchicalShapeStyle.secondary }
+    public static var primary: HierarchicalShapeStyle { HierarchicalShapeStyle.primary }
+    public static var tertiary: HierarchicalShapeStyle { HierarchicalShapeStyle.tertiary }
+    public static var quaternary: HierarchicalShapeStyle { HierarchicalShapeStyle.quaternary }
+}
+
+// HierarchicalShapeStyle shim
+public struct HierarchicalShapeStyle {
+    public static let primary = HierarchicalShapeStyle()
+    public static let secondary = HierarchicalShapeStyle()
+    public static let tertiary = HierarchicalShapeStyle()
+    public static let quaternary = HierarchicalShapeStyle()
+    public func opacity(_ opacity: Double) -> HierarchicalShapeStyle { self }
+}
+
+// Color.secondary shim — same-name, same-module wins
+extension Color {
+    public static var secondary: Color { Color(UIColor.secondaryLabel) }
+    public static var tertiary: Color { Color(UIColor.tertiaryLabel) }
+    public static var quaternary: Color { Color(UIColor.quaternaryLabel) }
+}
+
+// textInputAutocapitalization shim
+extension View {
+    public func textInputAutocapitalization(_ autocapitalization: CompatTextInputAutocapitalization?) -> some View { self }
+}
+public struct CompatTextInputAutocapitalization {
+    public static let never = CompatTextInputAutocapitalization()
+    public static let words = CompatTextInputAutocapitalization()
+    public static let sentences = CompatTextInputAutocapitalization()
+    public static let characters = CompatTextInputAutocapitalization()
+}
+
+// submitLabel shim
+extension View {
+    public func submitLabel(_ label: CompatSubmitLabel) -> some View { self }
+}
+public struct CompatSubmitLabel {
+    public static let done = CompatSubmitLabel()
+    public static let go = CompatSubmitLabel()
+    public static let send = CompatSubmitLabel()
+    public static let join = CompatSubmitLabel()
+    public static let route = CompatSubmitLabel()
+    public static let search = CompatSubmitLabel()
+    public static let `return` = CompatSubmitLabel()
+    public static let next = CompatSubmitLabel()
+    public static let `continue` = CompatSubmitLabel()
+}
+
 #endif
