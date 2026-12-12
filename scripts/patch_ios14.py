@@ -164,6 +164,18 @@ if _proj.exists():
     print("project.yml patched: iOS 14.0 + Compat14 exclude")
 
 
+
+# ---- Patch Package.swift: iOS 15 -> iOS 14 for all SPM packages ----
+for _pkg in ["apple/ClashClientKit/Package.swift", "apple/ClashClientUI/Package.swift", "apple/ClashMacClient/Package.swift"]:
+    _pf = pathlib.Path(_pkg)
+    if _pf.exists():
+        _ps = _pf.read_text(encoding="utf-8")
+        _ps2 = _ps.replace(".iOS(.v15)", ".iOS(.v14)")
+        if _ps2 != _ps:
+            _pf.write_text(_ps2, encoding="utf-8", newline="\n")
+            print(f"patched {_pkg}: .iOS(.v15) -> .iOS(.v14)")
+
+
 # targeted hand-fixes (deterministic, see scripts/patch_ios14_targeted.py)
 exec(pathlib.Path("scripts/patch_ios14_targeted.py").read_text(encoding="utf-8"), globals())
 print(f"patched {len(changed)} files")
