@@ -43,6 +43,48 @@ jobs:
       - name: Remove stray app shim
         run: rm -f apple/ClashClient/Sources/Compat14.swift
 
+      - name: Post-patch fixes
+        run: |
+          python3 - <<'PYEOF'
+          import pathlib, re
+          changed = []
+          for f in pathlib.Path("apple/ClashClientUI").rglob("*.swift"):
+              if f.name == "Compat14.swift": continue
+              s = f.read_text(encoding="utf-8")
+              o = s
+              # Fix Date.FormatStyle -> DateFormatter
+              s = re.sub(r'Date\.FormatStyle\([^)]*\)', 'DateFormatter()', s)
+              s = re.sub(r'time:\s*Date\.FormatStyle', 'time: DateFormatter', s)
+              s = s.replace('time.format($0)', 'time.string(from: $0)')
+              s = s.replace('style: Date.FormatStyle', 'style: DateFormatter')
+              # Fix .formatted(.relative(...))
+              s = re.sub(r'\.formatted\(\.relative\([^)]*\)\)', '.formatted()', s)
+              # Fix .foregroundColor(.secondary) -> .foregroundColor(Color.secondary)
+              s = s.replace('.foregroundColor(.secondary)', '.foregroundColor(Color.secondary)')
+              s = s.replace('.foregroundColor(.primary)', '.foregroundColor(Color.primary)')
+              s = s.replace('.foregroundColor(.tertiary)', '.foregroundColor(Color.tertiary)')
+              s = s.replace('.foregroundColor(.quaternary)', '.foregroundColor(Color.quaternary)')
+              # Fix Button role init
+              s = re.sub(r'Button\(role:\s*\.\w+\)\s*\{', 'Button {', s)
+              s = re.sub(r'(Button\([^)]*?),\s*role:\s*\.\w+\s*,\s*action:', r', action:', s)
+              s = re.sub(r'(Button\([^)]*?),\s*role:\s*\.\w+\s*\)\s*\{', r') {', s)
+              # Remove iOS 15+ cosmetic modifiers
+              s = re.sub(r'\.textInputAutocapitalization\(\.\w+\)', '', s)
+              s = re.sub(r'\.submitLabel\(\.\w+\)', '', s)
+              s = re.sub(r'\.monospacedDigit\(\)', '', s)
+              s = re.sub(r'\.monospaced\(\)', '', s)
+              # Fix background(_:in:fillStyle:)
+              s = re.sub(r'\.background\(\.bar,\s*in:\s*\w+\)', '.background(Color(UIColor.systemBackground))', s)
+              s = re.sub(r'\.background\(Color\.systemBackground,\s*in:\s*\w+\)', '.background(Color(UIColor.systemBackground))', s)
+              # Fix main actor isolation
+              s = s.replace('await refresh()', 'await MainActor.run { await refresh() }')
+              s = s.replace('await load()', 'await MainActor.run { await load() }')
+              if s != o:
+                  f.write_text(s, encoding="utf-8", newline="\n")
+                  changed.append(str(f))
+          print(f"post-patch: {len(changed)} files changed")
+          PYEOF
+
       - name: Install tools
         run: |
           brew install xcodegen ldid
